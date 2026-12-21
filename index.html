@@ -62,7 +62,8 @@ footer small{display:block;letter-spacing:0;margin-top:2px}
 #timer{font:bold clamp(16px,2vw,26px) monospace;color:#fff1ca;letter-spacing:1px}
 #timer.urgent{color:#ff7984}
 @media(max-width:540px){header h1{display:none}}
-#difficulty{display:flex;justify-content:center;gap:6px}
+#difficulty{display:flex;justify-content:center;gap:6px;flex-wrap:wrap}
+#difficulty button:last-child{color:#ff91ac;border-color:#ed537d;grid-column:1/-1}
 #difficulty button{padding:10px clamp(5px,2vw,20px)}
 #difficulty button[aria-pressed=true]{color:#11192e;background:#ffac88;border-color:#ffc3a1}
 #timer:before{content:attr(data-level);font:600 12px Segoe UI,sans-serif;display:block;text-align:center}
@@ -118,6 +119,7 @@ nav #music{max-width:25vw;padding:9px 4px;color:#6be5fc}
 <button>OK · 5 min</button>
 <button>Extreme · 3 min</button>
 <button>Hacker · 3 min + AI</button>
+<button>Impossible · 2 min · 3× AI speed</button>
 </div>
 <p>Choose a mode, then your skin</p>
 <div class="modes">

@@ -521,7 +521,7 @@ function setupSkinScreen(){
     $('#nameFields span').textContent=target==='#duo'?'P1 name':target==='#multi'?'LAN nickname':'Your name'
     fields[0].placeholder=target==='#multi'?'Auto-assign':'Ember'
     $('#skinMode').textContent=link.querySelector('b').textContent+' · '+level
-    if(level==='Hacker')$('#skinMode').textContent+=' · '+race.maxHealth+' HP · −'+race.touchDamage+' HP per AI touch'
+    if(race.aiSpeed[level])$('#skinMode').textContent+=' · '+race.maxHealth+' HP · −'+race.touchDamage+' HP per AI touch'
     $('#playSkin').textContent=target==='#multi'?'Join lobby →':'Start race →'
     if(!grid.children.length)buildGallery()
     selectPlayer(0)
@@ -747,7 +747,9 @@ function frame(now){
       showTimer(remaining)
       if(remaining<=0)timeout()
     }
-    if(!won)step(Math.min(.05,(now-last)/1000),now/1000)
+    // Keep fast thieves from crossing a player between collision checks.
+    const steps=difficulty==='Impossible'?Math.max(1,Math.ceil(frameSeconds/.025)):1
+    for(let i=0;i<steps&&!won;i++)step(frameSeconds/steps,now/1000)
   }
   last=now
   water.material.map.offset.x=now*.000003

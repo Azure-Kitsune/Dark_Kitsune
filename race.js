@@ -77,10 +77,12 @@ const race = {
     p.score=p.skin==='Dark Kitsune'?Math.min(40,p.score-goal):0
     return false
   },
-  durations: {Easy:600000, OK:300000, Extreme:180000, Hacker:180000},
+  durations: {Easy:600000, OK:300000, Extreme:180000, Hacker:180000, Impossible:120000},
+  aiSpeed:{Hacker:1,Impossible:3},
   thieves(level){
-    if(level!=='Hacker')return []
-    return [[-10,-5],[10,5]].map(([x,z])=>({x,z,angle:0,stolen:0,wait:0,level:1}))
+    const multiplier=this.aiSpeed[level]
+    if(!multiplier)return []
+    return [[-10,-5],[10,5]].map(([x,z])=>({x,z,angle:0,stolen:0,wait:0,level:1,multiplier}))
   },
   hunt(bots,fruit,dt,players,steal){
     if(!bots.length)return
@@ -91,7 +93,7 @@ const race = {
       level=Math.max(level,p.level)
       if(!leader||p.level>leader.level||p.level===leader.level&&p.score>leader.score)leader=p
     }
-    const speed=9+.6*(level-1)
+    const speed=(9+.6*(level-1))*bots[0].multiplier
     const cooldown=.22-.02*(level-1)
     const claimed=new Set()
     for(const bot of bots){

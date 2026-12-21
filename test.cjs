@@ -61,7 +61,9 @@ assert.equal(race.speed(racer('Rabbit'),0,0,0,false),10)
 assert.equal(race.speed(racer('Panther'),0,0,0,true),12.5)
 assert.equal(race.speed(racer('Panther'),0,0,0,false),10)
 console.log('All 11 skin abilities passed')
-assert.deepEqual(Object.values(race.durations).map(ms=>race.clock(ms)),['10:00','05:00','03:00','03:00'])
+assert.deepEqual(Object.values(race.durations).map(ms=>race.clock(ms)),['10:00','05:00','03:00','03:00','02:00'])
+assert.equal(race.durations.Impossible,120000)
+assert.equal(race.thieves('Impossible').length,2)
 assert.equal(race.clock(1),'00:01')
 assert.equal(race.clock(-1),'00:00')
 const a={id:0,level:2,score:5}
@@ -84,6 +86,9 @@ for(let level=1;level<=10;level++){
   race.hunt([bot],[target],.1,[{level:1},{level}],()=>assert.fail())
   assert.equal(bot.level,level)
   assert.ok(bot.x-start>previousSpeed)
+  const fast=race.thieves('Impossible')[0]
+  race.hunt([fast],[target],.1,[{level}],()=>assert.fail())
+  assert.ok(Math.abs(fast.x-start-3*(bot.x-start))<1e-8)
   previousSpeed=bot.x-start
   target.x=bot.x
   race.hunt([bot],[target],.1,[{level:1}],()=>{})
@@ -91,7 +96,7 @@ for(let level=1;level<=10;level++){
   assert.ok(bot.wait<previousWait && bot.wait>0)
   previousWait=bot.wait
 }
-console.log('Hacker speed and cooldown passed for all 10 levels')
+console.log('Hacker cooldown and 3x Impossible speed passed for all 10 levels')
 race.durations.Hacker=1500
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms))
 server.listen(0,'127.0.0.1',async()=>{
@@ -135,6 +140,18 @@ server.listen(0,'127.0.0.1',async()=>{
     assert.equal(end.winner,race.winner(end.players))
     console.log('Timer and timeout winner passed')
     console.log('Ten players, room limit, countdown, movement and rejoining passed')
+    clients[4]=replacement
+    await Promise.all(clients.map(c=>play({key:c.key,leave:true})))
+    await wait(100)
+    const host=await play({join:true})
+    const guest=await play({join:true})
+    await play({key:host.key,start:true,difficulty:'Impossible'})
+    const impossible=await play({key:guest.key})
+    assert.equal(impossible.difficulty,'Impossible')
+    assert.equal(impossible.remaining,120000)
+    assert.deepEqual(impossible.bots.map(b=>b.multiplier),[3,3])
+    assert.ok(impossible.players.every(p=>p.health===500))
+    console.log('Impossible LAN settings passed')
   }finally{server.close()}
 })
 

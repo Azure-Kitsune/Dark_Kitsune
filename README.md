@@ -14,7 +14,7 @@ The server listens on all IPv4 interfaces on port 8080. Use a trusted private ne
 
 Run node test.cjs for the ten-client server test.
 
-Choose Easy (10 minutes), OK (5 minutes), Extreme (3 minutes), or Hacker (3 minutes with two AI fruit thieves) before picking a mode. The player who starts a LAN race sets the difficulty for everyone. Local play starts the clock on first movement and pauses it with Escape. LAN play starts the clock after the countdown. At timeout, level ranks first, then current points. Equal leaders draw.
+Choose Easy (10 minutes), OK (5 minutes), Extreme (3 minutes), Hacker (3 minutes with two AI fruit thieves), or Impossible (2 minutes with thieves moving at triple Hacker speed). Both AI modes give each player 500 HP and deduct 10 HP per AI touch. The player who starts a LAN race sets the difficulty for everyone. Local play starts the clock on first movement and pauses it with Escape. LAN play starts the clock after the countdown. At timeout, level ranks first, then current points. Equal leaders draw.
 
 
 In Hacker, one thief targets high-value fruit while the other cuts off the leading player. They accelerate each level. Run node simulate.cjs 100 for a simulated solo benchmark. Results represent one automated strategy.
