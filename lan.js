@@ -35,6 +35,7 @@
     if(hud.dataset.rows!==rows){hud.innerHTML=rows;hud.dataset.rows=rows}
     for(const p of players){
       p.target=s.players.find(o=>o.id===p.id)
+      if(p.target)dress(p,p.target.skin||'Fox')
       if(p.target&&!p.g.visible)p.g.position.set(p.target.x,0,p.target.z)
       p.g.visible=!!p.target
     }
@@ -54,14 +55,14 @@
       pos.x+=(o.x-pos.x)*k
       pos.z+=(o.z-pos.z)*k
       p.body.rotation.y=o.angle
-      p.body.position.y=o.moving ? .15*Math.abs(Math.sin(now*.013)):0
+      animatePlayer(p,now/1000,o.moving)
     }
     if(marker.owner)marker.position.copy(marker.owner.g.position).y=2.8+.13*Math.sin(now*.005)
   }
   async function poll(){
     if(leaving)return
     try{
-      const response=await post({key,join:!key,start:begin,difficulty,dx:held('D','Right')-held('A','Left'),dz:held('S','Down')-held('W','Up')})
+      const response=await post({key,join:!key,...outfits[0],start:begin,difficulty,dx:held('D','Right')-held('A','Left'),dz:held('S','Down')-held('W','Up')})
       const s=await response.json()
       if(s.error){
         hint.textContent=s.error+' · Retrying…'

@@ -7,6 +7,7 @@ const {randomUUID}=require('node:crypto')
 const files=new Map(['index.html','game.js','race.js','fruits.js','three.min.js','lan.js','music.js'].map(name=>['/'+name,fs.readFileSync(__dirname+'/'+name)]))
 files.set('/index.html',files.get('/index.html').toString().replace('<script src="game.js">','<script>window.kitsuneRoom=true</script><script src="game.js">'))
 const room=new Map(), fruit=[]
+const skins=new Set(['Fox','Kitsune','Mare','Wolf','Panther','Tiger','Rabbit','Panda'])
 let difficulty='Easy'
 let bots=[]
 let endsAt=0,finalTime=0
@@ -58,8 +59,8 @@ function tick(){
     p.moving=len>0&&now-p.seen<350
     if(p.moving){
       p.angle=Math.atan2(p.dx,p.dz)
-      p.x=Math.max(-13.8,Math.min(13.8,p.x+.2*p.dx/len))
-      p.z=Math.max(-7.5,Math.min(7.5,p.z+.2*p.dz/len))
+      p.x=Math.max(-13.8,Math.min(13.8,p.x+.025*race.playerSpeed*p.dx/len))
+      p.z=Math.max(-7.5,Math.min(7.5,p.z+.025*race.playerSpeed*p.dz/len))
     }
     const i=fruit.findIndex(f=>Math.hypot(f.x-p.x,f.z-p.z)<1.12)
     if(i<0)continue
@@ -109,7 +110,7 @@ const server=http.createServer((req,res)=>{
       const used=new Set([...room.values()].map(p=>p.id))
       let id=0
       while(used.has(id))id++
-      const p={id}
+      const p={id,skin:skins.has(msg.skin)?msg.skin:'Fox'}
       place(p)
       room.set(key,p)
     }
@@ -125,7 +126,7 @@ const server=http.createServer((req,res)=>{
       phase='countdown'
       deadline=Date.now()+3000
     }
-    const players=[...room.values()].map(({id,x,z,level,score,angle,moving})=>({id,x,z,level,score,angle,moving}))
+    const players=[...room.values()].map(({id,x,z,level,score,angle,moving,skin})=>({id,x,z,level,score,angle,moving,skin}))
     const remaining=phase==='playing'?Math.max(0,endsAt-Date.now()):phase==='finished'?finalTime:race.durations[difficulty]
     send({key,id:p.id,bots,phase,winner,difficulty,remaining,seconds:Math.ceil((deadline-Date.now())/1000),players,fruit})
   })

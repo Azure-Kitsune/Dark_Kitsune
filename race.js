@@ -1,5 +1,6 @@
 ﻿'use strict'
 const race = {
+  playerSpeed:10,
   durations: {Easy:600000, OK:300000, Extreme:180000, Hacker:180000},
   thieves(level){
     if(level!=='Hacker')return []

@@ -38,12 +38,14 @@ server.listen(0,'127.0.0.1',async()=>{
     return (await fetch(url+'/play',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(msg)})).json()
   }
   try{
-    const clients=await Promise.all(Array.from({length:10},()=>play({join:true})))
+    const clients=await Promise.all(Array.from({length:10},(_,i)=>play({join:true,skin:i?'Mare':'Kitsune'})))
     assert.equal(new Set(clients.map(c=>c.id)).size,10)
     assert.match((await play({join:true})).error,/full/)
     const first=await play({key:clients[0].key,start:true,difficulty:'Hacker'})
     assert.equal(first.phase,'countdown')
     assert.equal(first.players.length,10)
+    const owner=first.players.find(p=>p.id===clients[0].id)
+    assert.equal(owner.skin,'Kitsune')
     assert.equal(first.bots.length,2)
     assert.equal(first.remaining,1500)
     assert.equal((await play({key:clients[1].key,difficulty:'Easy'})).difficulty,'Hacker')

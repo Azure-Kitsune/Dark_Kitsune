@@ -154,10 +154,91 @@ $('#preview').onclick=()=>{
   $('#preview').textContent=preview?'Back to menu':'Preview arena'
 }
 const names=['Ember','Frost'],colors=['ff9251','64e4ff']
+const coats={
+  Fox:['#e46a27','#fff1cd','#39212a'],
+  Kitsune:['#fff6ef','#ffa4b1','#af2545'],
+  Mare:['#985335','#f4d4a5','#301e26'],
+  Wolf:['#6d8198','#dce7ed','#283444'],
+  Panther:['#292941','#595275','#171427'],
+  Tiger:['#f59532','#fff2d4','#30202a'],
+  Rabbit:['#efe6d9','#ffafbe','#ae887b'],
+  Panda:['#faf6ee','#f5eee0','#242639']
+}
+const oval=new T.SphereGeometry(.5,14,10)
+function animal(parent,kind){
+  const [fur,light,dark]=coats[kind]
+  const root=group(parent,0,0,0), legs=[],tails=[]
+  const mare=kind==='Mare', bunny=kind==='Rabbit', panda=kind==='Panda'
+  const cat=kind==='Tiger'||kind==='Panther'
+  const hip=mare?.91:.63, height=mare?1.55:1.06
+  const part=(color,x,y,z,w,h,d)=>mesh(root,oval,color,x,y,z,w,h,d)
+  part(fur,0,hip,-.1,panda?1.1:.88,.84,1.54)
+  part(light,0,hip,.42,.7,.73,.56)
+  if(mare){
+    part(fur,0,1.25,.47,.62,1.12,.64).rotation.x=.38
+    part(dark,0,1.42,.24,.35,1.08,.42).rotation.x=.38
+  }
+  const head=group(root,0,height,.63)
+  const face=(color,x,y,z,w,h,d)=>mesh(head,oval,color,x,y,z,w,h,d)
+  face(fur,0,0,0,mare?.64:1.02,.9,.89)
+  face(light,0,-.15,.38,cat?.58:.5,.38,mare?.86:.46)
+  face(dark,0,-.09,mare?.77:.59,.2,.14,.12)
+  for(const s of [-1,1]){
+    const x=s*(mare?.21:.32)
+    const ear=bunny?1.07:mare?.42:.58
+    const shape=bunny||panda||cat?oval:cone
+    for(const inner of [false,true]){
+      mesh(head,shape,inner?light:panda?dark:fur,x,.31+ear*.31,inner?.095:0,
+        inner?.17:.33,ear*(inner?.69:1),inner?.11:.29).rotation.z=-s*.24
+    }
+    if(panda)face(dark,x*.78,.07,.355,.37,.4,.14).rotation.z=s*.5
+    face(kind==='Panther'?'b8ff86':'#161427',x*.8,.075,.405,.14,.18,.1)
+    face('ffffff',x*.8-.02,.11,.452,.047,.047,.03)
+    if(kind==='Kitsune'||kind==='Tiger'){
+      face(dark,x,.005,.36,.28,.065,.12).rotation.z=s*.45
+      face(dark,x*.47,.31,.29,.065,.28,.14).rotation.z=s*.32
+    }
+    if(kind==='Tiger')for(const z of [-.48,-.16,.16])
+      part(dark,s*.28,.88,z,.37,.2,.095).rotation.z=-s*.7
+    for(const z of [-.49,.34]){
+      const leg=group(root,s*.28,hip,z)
+      legs.push({leg,phase:s*Math.sign(z)})
+      mesh(leg,oval,panda?dark:fur,0,-hip*.35,0,mare?.23:.32,hip*.88,.34)
+      mesh(leg,oval,mare||panda?dark:light,0,.13-hip,.05,.27,.27,.36)
+    }
+  }
+  const count=kind==='Kitsune'?9:1
+  for(let i=0;i<count;i++){
+    const tail=group(root,0,hip,-.62)
+    tail.rotation.y=(i-(count-1)/2)*.3
+    const rise=mare?-.63:bunny?.48:count>1?.27+i%2*.49:.42
+    const width=cat?.17:count>1?.34:.49
+    const length=bunny||panda?.5:1.23
+    mesh(tail,oval,mare?dark:fur,0,0,-length*.44,width,width,length)
+    if(!bunny&&!panda)mesh(tail,oval,mare||cat?dark:light,0,0,-length*.9,width*.8,width*.8,.43)
+    tails.push({tail,rise})
+  }
+  return {root,animate(t,moving){
+    head.rotation.x=.045*Math.sin(t*(moving?14:3))
+    for(const {leg,phase} of legs)leg.rotation.x=moving?phase*.61*Math.sin(t*13):0
+    tails.forEach(({tail,rise},i)=>tail.rotation.x=rise+.1*Math.sin(t*4+i*.55))
+  }}
+}
+function dress(p,skin){
+  if(p.skin===skin)return
+  p.skin=skin
+  p.body.clear()
+  p.model=animal(p.body,skin)
+}
+function animatePlayer(p,t,moving){
+  p.model.animate(t,moving)
+  p.body.position.y=moving?.11*Math.abs(Math.sin(t*13)):0
+}
 function fox(id){
   const g=group(scene,0,0,0),body=group(g,0,0,0),c='#'+colors[id]
   flat(g,disk,'163142',0,.03,0,1.65)
   flat(g,ring,colors[id],0,.04,0,.87)
+  if(id<10)return {g,body,id,card:document.querySelectorAll('.card')[id]}
   mesh(body,ball,c,0,.59,0,1,1,1.4)
   mesh(body,box,c,0,1,.38,1.13,.88,.93)
   mesh(body,box,'#fff2dd',0,.83,.85,.65,.37,.26)
@@ -196,6 +277,46 @@ $('#modes').onclick=()=>location.hash=''
 names.push('Jade','Rose','Sun','Lilac','Snow','Ruby','Ocean','Lime')
 colors.push('36e698','ff78cd','ffdc48','ba87ff','ffffff','ff4141','507afa','b0e647')
 const players=Array.from({length:lan?10:2},(_,id)=>fox(id))
+const outfits=[{skin:'Fox'},{skin:'Kitsune'}]
+for(const [id,outfit] of outfits.entries()){
+  const panel=document.createElement('section')
+  panel.innerHTML='<canvas width="192" height="168"></canvas><small style="color:#'+colors[id]+'">'+(id?'P2 · Shared keyboard':'P1 · Solo / LAN')+'</small>'
+  if(picking)$('#wardrobe').append(panel)
+  const canvas=panel.querySelector('canvas')
+  function portrait(){
+    const stage=new T.Scene(), lens=new T.OrthographicCamera(-1.95,1.95,1.7,-1.7,.1,30)
+    stage.background=new T.Color(0x10182e)
+    stage.add(new T.HemisphereLight(0xffeeff,0x968ccc,1.65),moon.clone())
+    lens.position.set(5,3.2,6)
+    lens.lookAt(0,.92,0)
+    animal(stage,outfit.skin)
+    const size=renderer.getDrawingBufferSize(new T.Vector2())
+    renderer.render(stage,lens)
+    canvas.getContext('2d').drawImage(renderer.domElement,0,0,size.x,size.y,0,0,192,168)
+  }
+  const key='kitsune-'+id+'-skin'
+  const options=Object.keys(coats)
+  try{
+    const saved=localStorage.getItem(key)
+    if(options.includes(saved))outfit.skin=saved
+  }catch{}
+  if(picking){
+    const label=document.createElement('label'),select=document.createElement('select')
+    label.textContent='Skin'
+    for(const name of options)select.add(new Option(name==='Kitsune'?'Nine-tail Kitsune':name,name))
+    select.value=outfit.skin
+    select.onchange=()=>{
+      outfit.skin=select.value
+      try{localStorage.setItem(key,select.value)}catch{}
+      dress(players[id],outfit.skin)
+      portrait()
+    }
+    label.append(select)
+    panel.append(label)
+  }
+  dress(players[id],outfit.skin)
+  if(picking)portrait()
+}
 let bots=[]
 colors.push('47184e','47184e')
 const thieves=[10,11].map(id=>{
@@ -337,14 +458,14 @@ function step(dt,t){
     const down=(key,arrow)=>Number((!p.id&&keys.has('Key'+key))||((p.id||active.length===1)&&keys.has('Arrow'+arrow)))
     const x=down('D','Right')-down('A','Left'),z=down('S','Down')-down('W','Up')
     const len=Math.hypot(x,z),pos=p.g.position
-    p.body.position.y=len ? .15*Math.abs(Math.sin(t*13)):0
+    animatePlayer(p,t,len)
     if(len){
       if(!started)endsAt=performance.now()+remaining
       started=true
       $('#hint').textContent=''
       p.body.rotation.y=Math.atan2(x,z)
-      pos.x=T.MathUtils.clamp(pos.x+x*dt*8/len,-13.8,13.8)
-      pos.z=T.MathUtils.clamp(pos.z+z*dt*8/len,-7.5,7.5)
+      pos.x=T.MathUtils.clamp(pos.x+x*dt*race.playerSpeed/len,-13.8,13.8)
+      pos.z=T.MathUtils.clamp(pos.z+z*dt*race.playerSpeed/len,-7.5,7.5)
     }
     for(const item of [...fruits]){
       if(pos.distanceTo(item.g.position)<1.12)collect(p,item)
@@ -361,6 +482,7 @@ if(!lan)reset()
 let last=performance.now()
 function frame(now){
   if(lan)window.drawRoom?.(now)
+  else if(picking)for(const p of players)animatePlayer(p,now/1000,false)
   else if(!picking&&!dialog.open){
     if(started){
       remaining=endsAt-now
