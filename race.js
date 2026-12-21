@@ -72,8 +72,9 @@ const race = {
       case 'Panda': if(type===0)bonus=10; break
     }
     p.lastFruit=type
-    p.score+=points+bonus
     const goal=p.level*50
+    p.lastGain=points===null?goal-p.score:points+bonus
+    p.score+=p.lastGain
     if(p.score<goal)return false
     if(p.level===10)return true
     p.level++

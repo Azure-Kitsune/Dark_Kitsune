@@ -121,6 +121,14 @@ nav #music{max-width:25vw;padding:9px 4px;color:#6be5fc}
 @media(max-width:540px){#wardrobe{grid-template-columns:repeat(3,1fr);gap:6px}#skins button{padding:9px 6px}}
 #choices{justify-items:center;grid-template-columns:minmax(0,1fr)}
 #scenery{max-width:100%}
+body.replaying :is(header,#hud,#hint,footer,#raceNotice){display:none}
+#highlight{position:fixed;inset:0;z-index:5;background:linear-gradient(#050916ce,transparent 26%,transparent 60%,#050916ed);border-block:5vh solid #040712;pointer-events:none}
+#highlight button{position:absolute;right:4%;top:3%;pointer-events:auto}
+#highlight .caption{position:absolute;bottom:6%;left:6%;text-shadow:0 2px 8px #050916}
+#highlight small{color:#ffbd94;letter-spacing:3px}
+#highlight strong{display:block;font-size:clamp(24px,4vw,60px);font-style:italic;margin:5px 0;overflow-wrap:anywhere}
+#highlight output{font-size:clamp(16px,2vw,26px);color:#9dfaff}
+#highlight progress{position:absolute;bottom:0;left:0;width:100%;height:4px;accent-color:#ff9865}
 </style>
 <body class="picking">
 <main id="choices">
@@ -165,6 +173,11 @@ nav #music{max-width:25vw;padding:9px 4px;color:#6be5fc}
 </section>
 <div id="hint"></div>
 <footer></footer>
+<div id="highlight" hidden>
+<button id="skipHighlight">Skip ›</button>
+<div class="caption"><small>YOUR BEST MOMENT</small><strong></strong><output></output></div>
+<progress value="0" max="1" aria-label="Replay progress"></progress>
+</div>
 <div id="raceNotice" role="status" hidden></div>
 <dialog><h2></h2><p></p><div id="roundResult"></div><button id="resume">Resume</button> <button id="restart">Restart</button> <button id="resultModes">Modes</button></dialog>
 <script src="three.min.js"></script>

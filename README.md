@@ -2,6 +2,8 @@
 
 Open index.html directly for solo or two players sharing a keyboard.
 
+Tydzy is a glowing cyan fruit with two orbiting rings. Each opening fruit and respawn has a 1 in 100,000 chance (0.001%) to be Tydzy. Collect it to finish the current level instantly, including level 10. It does not restore HP.
+
 ## LAN race for 2–10 players
 
 1. On one Windows computer, run Host.cmd and keep its window open. The launcher uses installed Node.js or the local .runtime copy. Fresh clones need Node.js 22 or newer. Other systems can run node server.cjs.

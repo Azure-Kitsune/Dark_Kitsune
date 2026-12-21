@@ -23,6 +23,7 @@ function spawn(type){
   fruit.push(f)
 }
 function place(p){
+  p.highlight=null
   race.resetHealth(p,p.health)
   race.resetAbility(p)
   Object.assign(p,{x:5*(p.id%5-2),z:p.id<5?-3:3,level:1,score:0,angle:0,moving:false,dx:0,dz:0})
@@ -74,8 +75,12 @@ function tick(){
     }
     const i=fruit.findIndex(f=>Math.hypot(f.x-p.x,f.z-p.z)<race.reach(p))
     if(i<0)continue
-    const type=fruit.splice(i,1)[0].type
+    const item=fruit.splice(i,1)[0],type=item.type
+    const level=p.level
     const finished=race.pickup(p,type,fruitRules.points[type])
+    if(p.lastGain>=(p.highlight?.gain||0)){
+      p.highlight={item,level,gain:p.lastGain,x:p.x,z:p.z,angle:p.angle}
+    }
     spawn(fruitRules.roll())
     if(finished){
       p.completed.add(difficulty)
@@ -152,7 +157,7 @@ const server=http.createServer((req,res)=>{
     }
     const players=[...room.values()].map(({id,name,x,z,level,score,angle,moving,skin,health})=>({id,name,x,z,level,score,angle,moving,skin,health}))
     const remaining=phase==='playing'?Math.max(0,endsAt-Date.now()):phase==='finished'?finalTime:race.durations[difficulty]
-    send({key,id:p.id,bots,phase,winner,difficulty,remaining,seconds:Math.ceil((deadline-Date.now())/1000),players,fruit})
+    send({key,id:p.id,highlight:p.highlight,bots,phase,winner,difficulty,remaining,seconds:Math.ceil((deadline-Date.now())/1000),players,fruit})
   })
 })
 server.on('listening',()=>{

@@ -367,7 +367,8 @@ function animal(parent,kind){
       legs.push({leg,knee,phase:bunny?Math.sign(z):s*Math.sign(z),back})
       mesh(leg,oval,panda?dark:fur,0,-hip*.22,0,mare?.24:back?.38:.31,hip*.84,back?.48:.33)
       mesh(knee,oval,mare||panda?dark:fur,0,-hip*.18,0,.19,hip*.54,.21)
-      mesh(knee,oval,mare||panda?dark:light,0,.105-hip*.5,.055,.24,.21,bunny&&back?.5:.32)
+      const paw=mesh(knee,oval,mare||panda?dark:light,0,.105-hip*.5,.055,.24,.21,bunny&&back?.5:.32)
+      paw.name='paw'
     }
   }
   if(glowing){
@@ -388,7 +389,7 @@ function animal(parent,kind){
     if(!bunny&&!panda)mesh(tail,oval,tip,0,0,-length*(glowing?1:.9),width*.8,width*.8,.43)
     tails.push({tail,rise,spread:tail.rotation.y})
   }
-  return {root,animate(t,moving){
+  return {root,head,legs,animate(t,moving){
     const stride=t*16
     head.rotation.x=moving?.12+.055*Math.sin(stride*2):.035*Math.sin(t*2.6)
     root.scale.y=moving?1:1+.014*Math.sin(t*2.6)
@@ -615,14 +616,19 @@ const {tiers,points,tints}=fruitRules
 const best=points.indexOf(Math.max(...points))
 $('#raceTip').innerHTML='Each skin has an automatic ability. Base speed is '+race.playerSpeed+' units per second.<br>'+
   'Look for <strong style="color:#'+tints[best]+'">'+tiers[best]+' fruit</strong> for '+points[best]+' points.'
-$('footer').innerHTML=tiers.map((name,i)=>'<span><i style="color:#'+tints[i]+'"></i>'+name+' · '+points[i]+'<small>'+fruitRules.chances[i]+'% respawn</small></span>').join('')
+$('footer').innerHTML=tiers.map((name,i)=>'<span><i style="color:#'+tints[i]+'"></i>'+name+' · '+(points[i]??'Level up')+'<small>'+fruitRules.chances[i]+'% respawn</small></span>').join('')
 const fruits=[]
 const apple=new T.LatheGeometry([[0,-.32],[.14,-.37],[.27,-.33],[.38,-.17],[.43,.05],[.41,.21],[.34,.32],[.21,.36],[.09,.31],[0,.24]].map(([r,y])=>new T.Vector2(r,y)),24)
 const pear=new T.LatheGeometry([[0,-.41],[.17,-.41],[.32,-.32],[.4,-.14],[.38,.02],[.24,.22],[.16,.42],[0,.46]].map(([r,y])=>new T.Vector2(r,y)),24)
 const skins=tints.map(color=>new T.MeshPhongMaterial({color:'#'+color,specular:0x645146,shininess:32}))
+skins[fruitRules.tydzy].emissive.setHex(0x2189a0)
 const stem=new T.CylinderGeometry(.026,.044,.31,7)
 function animateFruit(item,t){
   item.f.position.y=.47+.024*Math.sin(t*2+item.x)
+  if(item.type===fruitRules.tydzy){
+    item.f.position.y=.78+.11*Math.sin(t*3)
+    item.f.rotation.y=t*2
+  }
 }
 function spawn(type,remote){
   const g=group(scene,0,0,0)
@@ -648,9 +654,350 @@ function spawn(type,remote){
     }
   }
   if(tiers[type]==='God') for(let i=-1;i<=1;i++) mesh(f,cone,'ffe47a',i*.24,.75,0,.19,.32,.19)
-  fruits.push({g,f,type,id:remote?.id,x:g.position.x,z:g.position.z})
+  if(type===fruitRules.tydzy){
+    for(const s of [-1,1]){
+      const orbit=mesh(f,ring,s===1?'ffdf72':'81ffff',0,0,0,.69)
+      orbit.rotation.set(.95,s*.78,0)
+      mesh(orbit,gem,'ffffff',s,0,0,.24)
+    }
+    mesh(f,gem,'fff49b',0,.94,0,.38,.58,.38)
+  }
+  const item={g,f,type,id:remote?.id,x:g.position.x,z:g.position.z}
+  fruits.push(item)
+  return item
 }
 const keys=new Set(),dialog=$('dialog')
+// Retain only a short window of positions and the best pickup of this race.
+const replayCamera=new T.PerspectiveCamera(36,1,.15,75)
+const sightLine=new T.Raycaster()
+const closeupSphere=new T.SphereGeometry(.5,36,24)
+const smoothEar=new T.ConeGeometry(.5,1,18)
+const replayGrass=new T.MeshLambertMaterial({side:T.DoubleSide})
+let turf
+function grassBlades(){
+  const positions=[]
+  for(let i=0;i<14500;i++){
+    const x=rand(-15,15),z=rand(-8.5,8.5),h=rand(.04,.15)
+    for(let j=0;j<3;j++){
+      const a=rand(0,Math.PI*2),dx=Math.cos(a),dz=Math.sin(a)
+      positions.push(x-.013*dz,0,z+.013*dx,x+.013*dz,0,z-.013*dx,
+        x+.07*dx,h*rand(.65,1.2),z+.07*dz)
+    }
+  }
+  const geo=new T.BufferGeometry()
+  geo.setAttribute('position',new T.Float32BufferAttribute(positions,3))
+  const normals=new Float32Array(positions.length)
+  for(let i=1;i<normals.length;i+=3)normals[i]=1
+  geo.setAttribute('normal',new T.BufferAttribute(normals,3))
+  return geo
+}
+// Short tapered strands on the coat follow the animated body parts.
+function coatGeometry(){
+  const positions=[],normals=[],colors=[]
+  const n=new T.Vector3(),side=new T.Vector3(),base=new T.Vector3()
+  for(let i=0;i<6200;i++){
+    n.randomDirection()
+    base.copy(n).multiplyScalar(.494)
+    side.set(n.z,0,-n.x).normalize().multiplyScalar(rand(.003,.011))
+    const len=rand(.013,.041),shade=rand(.55,1.28)
+    positions.push(base.x+side.x,base.y,base.z+side.z,base.x-side.x,base.y,base.z-side.z,
+      base.x+n.x*len,base.y+n.y*len-.012,base.z+n.z*len-.022)
+    for(let j=0;j<3;j++){
+      normals.push(n.x,n.y,n.z)
+      const value=shade*(j===2?1.22:.82)
+      colors.push(value,value,value)
+    }
+  }
+  const geo=new T.BufferGeometry()
+  for(const [key,data] of Object.entries({position:positions,normal:normals,color:colors}))
+    geo.setAttribute(key,new T.Float32BufferAttribute(data,3))
+  return geo
+}
+let strands
+const furMaterials=new Map()
+function detailHero(model,kind){
+  const canine=kind==='Fox'||kind==='Wolf'||kind.endsWith('Kitsune')
+  if(canine){
+    model.head.scale.set(.76,.78,1.04)
+    model.head.position.set(0,1.02,.73)
+    const neck=kind==='Wolf'?'#6d8198':coats[kind][0]
+    mesh(model.root,oval,neck,0,.86,.45,.64,.62,.75).rotation.x=-.45
+    const muzzle=mesh(model.head,smoothEar,coats[kind][1],0,-.09,.41,.45,.53,.38)
+    muzzle.rotation.x=Math.PI/2+.1
+  }
+  const pieces=[]
+  model.root.traverse(m=>{if(m.isMesh)pieces.push(m)})
+  for(const m of pieces){
+    if(m.geometry===cone)m.geometry=smoothEar
+    if(m.geometry!==oval)continue
+    m.geometry=closeupSphere
+    if(m.scale.x<.23||m.scale.y<.24||m.scale.z<.22||!m.material.isMeshLambertMaterial)continue
+    if(!furMaterials.has(m.material)){
+      const fur=new T.MeshLambertMaterial({
+        color:m.material.color,vertexColors:true,side:T.DoubleSide
+      })
+      // Strand normals point out of the coat on both faces.
+      fur.onBeforeCompile=shader=>{
+        shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_begin>',
+          T.ShaderChunk.normal_fragment_begin.replace('normal *= faceDirection;', ''))
+      }
+      furMaterials.set(m.material,fur)
+    }
+    strands??=coatGeometry()
+    const hairs=new T.Mesh(strands,furMaterials.get(m.material))
+    hairs.name='coat'
+    m.add(hairs)
+  }
+  if(kind==='Mare')return
+  const long=kind==='Wolf'||kind==='Fox'
+  for(const s of [-1,1])for(let i=-1;i<=1;i++){
+    const whisker=mesh(model.head,cone,'#e5d6bd',s*.355,-.145+i*.048,long?.54:.46,.009,.39,.009)
+    whisker.rotation.z=s*(Math.PI/2+i*.18)
+    whisker.rotation.y=s*.22
+  }
+}
+// Lens blur uses actual distance from the camera and keeps the subject in focus.
+function replayLens(){
+  if(!renderer.capabilities.isWebGL2)return null
+  const target=new T.WebGLRenderTarget(1,1)
+  target.depthTexture=new T.DepthTexture(1,1)
+  const pass=new T.Scene(),screen=new T.OrthographicCamera(-1,1,1,-1,0,1)
+  const uniforms={
+    picture:{value:target.texture},depthMap:{value:target.depthTexture},
+    pixel:{value:new T.Vector2()},focusDistance:{value:6},
+    nearPlane:{value:replayCamera.near},farPlane:{value:replayCamera.far}
+  }
+  const material=new T.ShaderMaterial({
+    uniforms,depthTest:false,depthWrite:false,
+    vertexShader:`varying vec2 vUv;
+      void main(){vUv=uv;gl_Position=vec4(position.xy*2.,0.,1.);}`,
+    fragmentShader:`varying vec2 vUv;
+      uniform sampler2D picture,depthMap;
+      uniform vec2 pixel;
+      uniform float focusDistance,nearPlane,farPlane;
+      void main(){
+        float z=texture2D(depthMap,vUv).x;
+        float d=nearPlane*farPlane/(farPlane-z*(farPlane-nearPlane));
+        float radius=clamp((abs(d-focusDistance)-1.15)*1.45,0.,7.);
+        vec3 col=texture2D(picture,vUv).rgb;
+        if(radius>.25){
+          for(int i=0;i<16;i++){
+            float a=float(i)*2.39996;
+            vec2 offset=vec2(cos(a),sin(a))*sqrt((float(i)+.5)/16.);
+            col+=texture2D(picture,vUv+pixel*offset*radius).rgb;
+          }
+          col/=17.;
+        }
+        vec2 v=vUv-.5;
+        col*=1.08-.64*dot(v,v);
+        gl_FragColor=vec4(col,1.);
+        #include <colorspace_fragment>
+      }`
+  })
+  pass.add(new T.Mesh(plane,material))
+  return {render(distance){
+    const size=renderer.getDrawingBufferSize(new T.Vector2())
+    const scale=Math.min(1,1440/size.x,960/size.y)
+    target.setSize(Math.round(size.x*scale),Math.round(size.y*scale))
+    uniforms.pixel.value.set(1/target.width,1/target.height)
+    uniforms.focusDistance.value=distance
+    renderer.setRenderTarget(target)
+    renderer.render(scene,replayCamera)
+    renderer.setRenderTarget(null)
+    renderer.render(pass,screen)
+  },dispose(){target.dispose();material.dispose()}}
+}
+const clipUI=$('#highlight')
+let historyFrames=[],bestClip=null,playback=null,raceTime=0
+function clearHighlights(){
+  historyFrames=[]
+  bestClip=null
+  raceTime=0
+}
+function pose(p){
+  return {x:p.x,z:p.z,angle:p.body.rotation.y,y:p.body.position.y,lean:p.body.rotation.z,visible:p.g.visible,skin:p.skin}
+}
+function sampleRace(dt){
+  raceTime+=dt
+  if(historyFrames.length&&raceTime-historyFrames.at(-1).time<.033)return
+  historyFrames.push({time:raceTime,actors:players.map(pose),bots:bots.map(b=>({...b})),fruit:fruits.slice()})
+  while(historyFrames[0].time<raceTime-1.6)historyFrames.shift()
+}
+function saveHighlight(p,item,level,gain,end=pose(p)){
+  if(bestClip&&gain<bestClip.gain)return
+  const frames=historyFrames.filter(frame=>frame.bots.length===bots.length).map(frame=>({...frame,actor:frame.actors[p.id]}))
+  frames.push({time:raceTime,actor:end,actors:players.map(pose),bots:bots.map(b=>({...b})),fruit:fruits.slice()})
+  bestClip={frames,skin:p.skin,name:names[p.id],id:p.id,item,level,gain}
+}
+function startHighlight(after){
+  if(playback)return
+  if(!bestClip||matchMedia('(prefers-reduced-motion: reduce)').matches){
+    after()
+    return
+  }
+  const {name,skin,id,item,level,frames}=bestClip
+  const stage=group(scene,0,0,0)
+  function actor(kind){
+    const pivot=group(stage,0,0,0)
+    contact(pivot,2.2,1.8)
+    return {pivot,model:animal(pivot,kind)}
+  }
+  const hero=actor(skin)
+  detailHero(hero.model,skin)
+  if(ground.material.map===terrain.grass){
+    turf??=grassBlades()
+    replayGrass.color.copy(ground.material.color).multiplyScalar(1.4)
+    stage.add(new T.Mesh(turf,replayGrass))
+  }
+  const rivals=players.map((p,index)=>{
+    if(index===id)return null
+    const sample=frames.find(f=>f.actors[index].visible)
+    return sample?actor(sample.actors[index].skin):null
+  })
+  const enemies=frames.at(-1).bots.map(()=>actor('Thief'))
+  function replayFruit(source){
+    const copy=source.g.clone()
+    for(const m of copy.children)if(m.geometry===ring)m.visible=false
+    stage.add(copy)
+    return copy
+  }
+  const fruit=replayFruit(item),nearby=new Map()
+  for(const frame of frames)for(const f of frame.fruit){
+    if(f!==item&&!nearby.has(f)&&Math.hypot(f.x-frame.actor.x,f.z-frame.actor.z)<12)
+      nearby.set(f,replayFruit(f))
+  }
+  const flecks=Array.from({length:26},(_,i)=>{
+    const color=i%3?tints[item.type]:'ffebb8'
+    const m=mesh(stage,ball,color,0,0,0,.04)
+    return {m,v:new T.Vector3(rand(-1.7,1.7),rand(1,3.8),rand(-1.7,1.7))}
+  })
+  const rim=new T.DirectionalLight(0xffdbac,1.6)
+  stage.add(rim, rim.target)
+  const bounce=new T.PointLight('#'+tints[item.type],.45,3)
+  bounce.position.set(item.x,1,item.z)
+  stage.add(bounce)
+  stage.traverse(m=>{
+    if(m.isMesh&&!m.material.transparent&&!m.material.isMeshBasicMaterial){
+      m.receiveShadow=true
+      m.castShadow=m.name!=='coat'&&m.geometry!==turf
+    }
+  })
+  const lens=replayLens()
+  const fog=scene.fog
+  scene.fog=new T.Fog(renderer.getClearColor(new T.Color()),9,39)
+  playback={stage,hero,enemies,rivals,nearby,fruit,flecks,rim,bounce,lens,fog,after,start:performance.now(),clip:bestClip}
+  keys.clear()
+  clipUI.querySelector('strong').textContent=name+' · Level '+level
+  clipUI.querySelector('output').textContent=tiers[item.type]+' fruit'
+  clipUI.hidden=false
+  document.body.classList.add('replaying')
+  $('#skipHighlight').focus()
+}
+function stopHighlight(){
+  if(!playback)return
+  const {stage,after,lens,fog}=playback
+  lens?.dispose()
+  scene.fog=fog
+  moon.shadow.needsUpdate=true
+  scene.remove(stage)
+  playback=null
+  document.body.classList.remove('replaying')
+  clipUI.hidden=true
+  after()
+}
+$('#skipHighlight').onclick=stopHighlight
+function renderHighlight(now){
+  const {clip,start,hero,enemies,rivals,nearby,fruit,flecks,rim,bounce,lens}=playback
+  const {frames,item,gain}=clip
+  const elapsed=Math.max(0,(now-start)/1000)
+  const progress=Math.min(1,elapsed/3.8)
+  const approach=Math.min(1,elapsed/2.7)
+  const time=T.MathUtils.lerp(frames[0].time,frames.at(-1).time,approach*(1.55-.55*approach))
+  let i=0
+  while(i<frames.length-2&&frames[i+1].time<=time)i++
+  const a=frames[i],b=frames[i+1]||a
+  const k=b.time>a.time?(time-a.time)/(b.time-a.time):1
+  function move(actor,from,to){
+    const {pivot,model}=actor
+    pivot.position.set(T.MathUtils.lerp(from.x,to.x,k),0,T.MathUtils.lerp(from.z,to.z,k))
+    const turn=to.angle-from.angle
+    pivot.rotation.y=from.angle+Math.atan2(Math.sin(turn),Math.cos(turn))*k
+    model.root.position.y=T.MathUtils.lerp(from.y||0,to.y||0,k)
+    model.root.rotation.z=T.MathUtils.lerp(from.lean||0,to.lean||0,k)
+    const follow=Math.max(0,elapsed-2.7)
+    model.animate(time+follow*.24,from.x!==to.x||from.z!==to.z)
+    if(actor===hero){
+      model.head.rotation.x+=.27*Math.exp(-((elapsed-2.7)**2)/.07)
+      // Plant the lowest paw on the field as the animal comes to rest.
+      model.root.position.y=0
+      pivot.updateMatrixWorld(true)
+      let lowest=Infinity
+      for(const {knee} of model.legs){
+        const m=knee.getObjectByName('paw').matrixWorld.elements
+        lowest=Math.min(lowest,m[13]-.5*Math.hypot(m[1],m[5],m[9]))
+      }
+      model.root.position.y=-lowest+.012
+    }
+  }
+  move(hero,a.actor,b.actor)
+  enemies.forEach((enemy,j)=>move(enemy,a.bots[j],b.bots[j]))
+  rivals.forEach((r,j)=>{
+    if(!r)return
+    r.pivot.visible=a.actors[j].visible
+    if(r.pivot.visible)move(r,a.actors[j],b.actors[j])
+  })
+  for(const [source,copy] of nearby)copy.visible=a.fruit.includes(source)
+  fruit.visible=approach<1
+  const impact=elapsed-2.7
+  bounce.intensity=.32+3*Math.exp(-Math.abs(impact)*8)
+  for(const {m,v} of flecks){
+    m.visible=impact>=0&&impact<.8
+    if(!m.visible)continue
+    m.position.set(item.x,.48,item.z).addScaledVector(v,impact)
+    m.position.y-=4.905*impact*impact
+    m.scale.setScalar(.058*(1-impact/.8))
+  }
+  if(!fruit.visible)clipUI.querySelector('output').textContent=item.type===fruitRules.tydzy?'Tydzy · Level cleared!':tiers[item.type]+' fruit · +'+gain+' points'
+  clipUI.querySelector('progress').value=progress
+  const focus=hero.pivot.position
+  const end=frames.at(-1).actor
+  // Choose the side of the racer with more space for the tracking shot.
+  const side=end.x*Math.cos(end.angle)-end.z*Math.sin(end.angle)>0?-1:1
+  const angle=end.angle+side*(1.45-progress*.78)
+  replayCamera.aspect=innerWidth/innerHeight
+  const radius=(8.2-3.4*Math.sin(progress*1.57))*Math.max(1,1/replayCamera.aspect)
+  const x=focus.x+radius*Math.sin(angle),z=focus.z+radius*Math.cos(angle)
+  const lift=Math.max(0,Math.abs(x)-13,Math.abs(z)-6)
+  replayCamera.position.set(x,2.25+2.8*(1-progress)**2+lift*1.6,z)
+  replayCamera.lookAt(focus.x,.69,focus.z)
+  rim.position.set(focus.x-4*Math.sin(angle+.7),3,focus.z-4*Math.cos(angle+.7))
+  rim.target.position.copy(focus)
+  replayCamera.updateProjectionMatrix()
+  const hidden=[...players,...thieves,...fruits].filter(obj=>obj.g.visible)
+  for(const obj of hidden)obj.g.visible=false
+  // Cut away only scenery that passes directly between the lens and the racer.
+  replayCamera.updateMatrixWorld()
+  const occluders=new Set()
+  const decor=[grove,castle,desert,cavern].find(g=>g.visible)
+  if(decor&&lift>0){
+    sightLine.far=replayCamera.position.distanceTo(focus)-.55
+    for(const u of [-.12,0,.12]){
+      sightLine.setFromCamera({x:u,y:0},replayCamera)
+      for(const hit of sightLine.intersectObject(decor,true)){
+        let part=hit.object
+        while(part.parent!==decor)part=part.parent
+        occluders.add(part)
+      }
+    }
+    for(const part of occluders)part.visible=false
+  }
+  moon.shadow.needsUpdate=true
+  if(lens)lens.render(replayCamera.position.distanceTo(focus))
+  else renderer.render(scene,replayCamera)
+  for(const part of occluders)part.visible=true
+  for(const obj of hidden)obj.g.visible=true
+  if(progress===1)stopHighlight()
+}
 let active,won,started,remaining,endsAt
 function showTimer(ms,level=difficulty){
   const timer=$('#timer'),value=race.clock(ms)
@@ -684,6 +1031,7 @@ function update(p){
   p.card.querySelector('.track div').style.width=Math.min(100,2*p.score/p.level)+'%'
 }
 function reset(){
+  clearHighlights()
   dialog.close()
   raceNotice('')
   window.stopWomp?.()
@@ -742,7 +1090,8 @@ function menu(winner,loss){
   }))
   $('#restart').textContent=!won?'Restart':winner&&!complete?'Next → '+nextDifficulty:'Start again · Easy'
   $('#resume').hidden=won
-  dialog.showModal()
+  if(won)startHighlight(()=>dialog.showModal())
+  else dialog.showModal()
 }
 $('#restart').onclick=()=>{
   const target=nextDifficulty||'Easy'
@@ -758,8 +1107,12 @@ function resumeRace(){
   if(started)endsAt=performance.now()+remaining
   dialog.close()
 }
-onblur=()=>{keys.clear();if(started&&!dialog.open)menu()}
+onblur=()=>{keys.clear();if(started&&!dialog.open&&!playback)menu()}
 onkeydown=e=>{
+  if(playback){
+    if(e.code==='Escape'||e.code==='Space'){e.preventDefault();stopHighlight()}
+    return
+  }
   if(picking||dialog.open)return
   if(e.code==='Escape'&&!lan)return menu()
   if(e.code.startsWith('Arrow'))e.preventDefault()
@@ -772,7 +1125,9 @@ function replaceFruit(item){
   spawn(fruitRules.roll())
 }
 function collect(p,item){
+  const level=p.level
   const finished=race.pickup(p,item.type,points[item.type])
+  saveHighlight(p,item,level,p.lastGain)
   replaceFruit(item)
   if(finished){
     won=true
@@ -781,6 +1136,7 @@ function collect(p,item){
   update(p)
 }
 function step(dt,t){
+  sampleRace(dt)
   for(const item of fruits)animateFruit(item,t)
   for(const p of active){
     if(!p.health)continue
@@ -832,7 +1188,8 @@ if(!lan)reset()
 let last=performance.now(),frameSeconds=0
 function frame(now){
   frameSeconds=Math.min(.05,(now-last)/1000)
-  if(lan)window.drawRoom?.(now)
+  if(playback)renderHighlight(now)
+  else if(lan)window.drawRoom?.(now)
   else if(picking)for(const p of players)animatePlayer(p,now/1000,false)
   else if(!picking&&!dialog.open){
     if(started){
@@ -846,7 +1203,7 @@ function frame(now){
   }
   last=now
   water.material.map.offset.x=now*.000003
-  renderer.render(scene,camera)
+  if(!playback)renderer.render(scene,camera)
   requestAnimationFrame(frame)
 }
 frame(last)

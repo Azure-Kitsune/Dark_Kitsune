@@ -1,6 +1,30 @@
 ﻿const server=require('./server.cjs')
 const assert=require('node:assert/strict')
 const race=require('./race.js')
+const fruits=require('./fruits.js')
+assert.equal(fruits.tydzyChance,.00001)
+const distribution=fruits.tiers.map(()=>0)
+for(let i=0;i<100000;i++)distribution[fruits.roll((i+.5)/100000)]++
+assert.deepEqual(distribution,[44999,25000,14000,9000,4000,2000,1000,1])
+for(const size of [22,32]){
+  const slots=[]
+  fruits.seed(size,type=>slots.push(type),()=>slots.length===3?0:.5)
+  assert.equal(slots.length,size)
+  assert.equal(slots.filter(type=>type===fruits.tydzy).length,1)
+}
+for(const skin of Object.keys(race.abilities)){
+  const player={skin,health:210,level:1}
+  race.resetAbility(player)
+  for(let level=1;level<=10;level++){
+    player.score=level*5
+    const cleared=race.pickup(player,fruits.tydzy,fruits.points[fruits.tydzy])
+    assert.equal(cleared,level===10)
+    assert.equal(player.level,Math.min(10,level+1))
+    assert.equal(player.score,level===10?500:0)
+    assert.equal(player.health,210)
+  }
+}
+console.log('Tydzy odds and instant level clears passed for every skin')
 const target={x:0,z:0,level:10,score:50,id:1}
 const attackers=[{x:0,z:0},{x:3,z:0}]
 race.resetHealth(target)

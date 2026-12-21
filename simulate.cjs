@@ -17,7 +17,7 @@ function play(skin){
     }
     fruit.push(f)
   }
-  rules.seed(22,spawn)
+  rules.seed(22,spawn,random)
   function remove(f){fruit.splice(fruit.indexOf(f),1);spawn(rules.roll(random()))}
   let angle=0
   for(let i=0;i<race.durations[mode]/25;i++){

@@ -27,6 +27,11 @@
   onpageshow=e=>{if(e.persisted)location.reload()}
   const held=(a,b)=>Number(keys.has('Key'+a)||keys.has('Arrow'+b))
   function display(s){
+    const phaseChanged=previousPhase!==s.phase
+    if(phaseChanged&&s.phase==='waiting'){
+      stopHighlight()
+      clearHighlights()
+    }
     for(const p of s.players)names[p.id]=p.name||race.defaultNames[p.id]
     bots=s.bots
     const count=s.players.length
@@ -107,12 +112,19 @@
       if(p.target&&!p.g.visible)p.g.position.set(p.target.x,0,p.target.z)
       p.g.visible=!!p.target?.health
     }
+    const highlight=s.highlight
+    if(highlight&&highlight.item.id!==bestClip?.item.id){
+      const {item,level,gain,x,z,angle}=highlight
+      const fruit=fruits.find(f=>f.id===item.id)||spawn(item.type,item)
+      saveHighlight(players[s.id],fruit,level,gain,{x,z,angle})
+    }
+    if(phaseChanged&&s.phase==='finished')startHighlight(()=>{})
     for(const item of [...fruits])if(!s.fruit.some(f=>f.id===item.id)){
       scene.remove(item.g)
       fruits.splice(fruits.indexOf(item),1)
     }
     for(const f of s.fruit)if(!fruits.some(o=>o.id===f.id))spawn(f.type,f)
-    marker.visible=me.health>0
+    marker.visible=!playback&&me.health>0
     marker.owner=players[s.id]
   }
   window.drawRoom=now=>{
@@ -126,6 +138,7 @@
       animatePlayer(p,now/1000,o.moving)
     }
     if(marker.owner)marker.position.copy(marker.owner.g.position).y=2.8+.13*Math.sin(now*.005)
+    if(previousPhase==='playing')sampleRace(frameSeconds)
   }
   async function poll(){
     if(leaving)return
