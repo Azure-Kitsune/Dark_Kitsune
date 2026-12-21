@@ -61,6 +61,8 @@ function lantern(x,z){
   mesh(g,box,'ffca75',0,.95,0,.48,.55,.48)
   mesh(g,cone,'#302342',0,1.42,0,1,.48,1)
 }
+const grove=group(scene,0,0,0)
+const firstDecoration=scene.children.length
 for(const s of [-1,1]){
   for(const z of [-8,-3,3,8]) tree(15.5*s,z)
   for(const x of [5,9,13]) tree(x*s,-9.4)
@@ -72,8 +74,55 @@ for(const s of [-1,1]){
 mesh(scene,box,'#ef5354',0,2.25,-8.6,5,.22,.22)
 mesh(scene,box,'#ef5354',0,3,-8.6,5.8,.42,.55)
 mesh(scene,box,'#291f39',0,3.35,-8.6,6.4,.3,.8)
+grove.add(...scene.children.slice(firstDecoration))
+const castle=group(scene,0,0,0), desert=group(scene,0,0,0), cavern=group(scene,0,0,0)
+const landmarks={'Royal Castle':castle,'Sun Pyramids':desert,'Crystal Cave':cavern}
+const pyramid=new T.ConeGeometry(.71,1,4)
+const gem=new T.OctahedronGeometry(.5)
+// Keep the landmarks beyond the race boundaries.
+mesh(castle,box,'#535577',0,.25,-10,31,2.8,1)
+for(let x=-15;x<=15;x++) mesh(castle,box,'#8284ad',x,1.9,-10,.6,.55,1)
+mesh(castle,box,'#30223f',0,1,-9.4,3,2.5,.25)
+for(let x=-1;x<=1;x+=.5) mesh(castle,box,'#be8846',x,1,-9.2,.09,2.4,.1)
+function tower(x,z,h){
+  const g=group(castle,x,0,z)
+  mesh(g,box,'#8582a4',0,(h-2)/2,0,2,h+2,2)
+  mesh(g,box,'#c5bcd2',0,h,0,2.4,.42,2.4)
+  mesh(g,cone,'#5840a0',0,h+1.2,0,3.6,2.4,3.6)
+  mesh(g,box,'ffd685',0,h+2.6,0,.08,1.2,.08)
+  mesh(g,box,'#fb3868',.56,h+3,0,1.1,.55,.09)
+  for(const dx of [-.45,.45]) mesh(g,box,'ffdf86',dx,h-.9,1.01,.25,.7,.08)
+}
+for(const sign of [-1,1]){
+  tower(sign*2.5,-9.8,4)
+  tower(sign*10,-10,3)
+  mesh(castle,box,'#535577',sign*16,-.5,0,1,3,20)
+  for(const z of [-9,-2,6]) tower(sign*16,z,2.6)
+  for(const [x,z,size] of [[6,-12,7],[13,-11,5],[17,-2,4],[17,6,4]]){
+    const g=group(desert,sign*x,0,z)
+    mesh(g,pyramid,'#d78741',0,size*.28,0,size,size*.75,size).rotation.y=Math.PI/4
+    mesh(g,pyramid,'ffdf73',0,size*.59,0,size*.21,size*.16,size*.21).rotation.y=Math.PI/4
+  }
+  for(const z of [-8,-4,1,5,8]){
+    mesh(desert,box,'#ab5c35',sign*15.6,0,z,.85,3,.85)
+    mesh(desert,box,'#ffcc69',sign*15.6,1.55,z,1.1,.3,1.1)
+  }
+}
+for(const x of [-15,-10,-5,0,5,10,15]){
+  const z=Math.abs(x)===15?[-10,-5,0,5,9]:[-10]
+  for(const depth of z){
+    const g=group(cavern,x===15?16:x===-15?-16:x,0,depth)
+    mesh(g,ball,'#453576',0,-.5,0,4,3,2.8)
+    for(const j of [-1,0,1]){
+      mesh(g,gem,j===0?'#62faff':j<0?'#ae75ff':'#488dff',j,1.3,0,1.6,j?3.5:5,1.6).rotation.z=-j*.45
+    }
+  }
+}
 // Only recolor scenery materials. Fruit and player colors stay consistent.
 const themes={
+  'Royal Castle':['201638','3a285b','75467e','393456','515377','606388','484963','b69c78','c2b4dc','755bb8','9173bc','ffe497'],
+  'Sun Pyramids':['522838','913e37','ce6c34','743f30','aa6941','b77948','965636','edbb6d','ffdf73','d78741','ab5c35','ffdf73'],
+  'Crystal Cave':['100e30','271952','41317b','26194c','353462','433d76','292953','719fc9','62faff','ae75ff','488dff','62faff'],
   'Moonlit Grove':['0b142d','182749','293d67','212245','255255','30615c','23494f','356769','ff83ac','c74480','e55a91','ffca75'],
   'Frost Lake':['102745','214365','376385','234161','477792','50829c','406780','86c7d4','e0fbff','76b5e2','abdff7','81ffff'],
   'Ember Vale':['351426','612437','983c30','391e2a','6a3932','754335','562c32','b06936','ffca5a','f26431','ff9635','ff9345'],
@@ -81,6 +130,8 @@ const themes={
 }
 const surfaces=['182749','293d67','#212245','#255255','#30615c','#23494f','#356769','#ff83ac','#c74480','#e55a91','ffca75']
 function setScenery(name){
+  const active=landmarks[name]||grove
+  for(const decor of [grove,castle,desert,cavern]) decor.visible=decor===active
   const palette=themes[name]
   renderer.setClearColor('#'+palette[0])
   surfaces.forEach((key,i)=>mats[key].color.set('#'+palette[i+1]))
@@ -90,6 +141,7 @@ function setScenery(name){
 for(const [name,palette] of Object.entries(themes)){
   const button=document.createElement('button')
   button.textContent=name
+  if(landmarks[name]) button.dataset.landmark=name
   button.style.cssText='--sky:#'+palette[0]+';--field:#'+palette[4]+';--leaf:#'+palette[8]
   button.onclick=()=>setScenery(name)
   $('#scenery').append(button)

@@ -61,6 +61,10 @@ footer small{display:block;letter-spacing:0;margin-top:2px}
 #scenery button{border:2px solid #ffffff30;padding:6px 12px;background:#10182e;font-size:13px}
 #scenery button[aria-pressed=true]{border-color:#ffac88}
 #scenery button::before{content:"";display:block;height:26px;min-width:65px;margin-bottom:4px;border-radius:6px;background:radial-gradient(circle at 16% 45%,var(--leaf) 0 12%,transparent 13%),radial-gradient(circle at 84% 52%,var(--leaf) 0 10%,transparent 11%),linear-gradient(var(--sky) 55%,var(--field) 56%)}
+#scenery button[data-landmark]::before{background:var(--leaf)}
+#scenery [data-landmark="Royal Castle"]::before{clip-path:polygon(12% 100%,12% 40%,9% 40%,21% 0,33% 40%,30% 40%,30% 65%,43% 65%,43% 50%,57% 50%,57% 65%,70% 65%,70% 40%,67% 40%,79% 0,91% 40%,88% 40%,88% 100%)}
+#scenery [data-landmark="Sun Pyramids"]::before{clip-path:polygon(5% 100%,36% 0,56% 66%,72% 24%,97% 100%)}
+#scenery [data-landmark="Crystal Cave"]::before{clip-path:polygon(35% 100%,17% 40%,30% 30%,42% 60%,41% 30%,50% 0,59% 30%,58% 60%,70% 30%,83% 40%,65% 100%)}
 #preview{margin:10px auto 0;padding:5px 14px;font-size:12px}
 #choices.preview{background:none;align-content:end}
 #choices.preview>:not(#preview):not(#scenery){display:none}
