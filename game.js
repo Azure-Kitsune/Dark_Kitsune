@@ -286,7 +286,7 @@ $('#preview').onclick=()=>{
   const preview=$('#choices').classList.toggle('preview')
   $('#preview').textContent=preview?'Back to menu':'Preview arena'
 }
-const names=['Ember','Frost'],colors=['ff9251','64e4ff']
+const names=[...race.defaultNames],colors=['ff9251','64e4ff']
 const coats={
   Fox:['#e46a27','#fff1cd','#39212a'],
   Kitsune:['#fff6ef','#ffa4b1','#af2545'],
@@ -420,7 +420,7 @@ function fox(id){
   const g=group(scene,0,0,0),body=group(g,0,0,0)
   contact(g,2.25,2)
   flat(g,ring,colors[id],0,.04,0,.87)
-  return {g,body,id,card:document.querySelectorAll('.card')[id]}
+  return {g,body,id,card:document.querySelectorAll('.card')[id],get x(){return g.position.x},get z(){return g.position.z}}
 }
 const [mode,requested]=location.hash.slice(1).split('/')
 const difficulty=race.difficulty(requested)
@@ -444,21 +444,31 @@ if(mode==='multi'&&!lan){
 }
 onhashchange=()=>location.reload()
 $('#modes').onclick=()=>location.hash=''
-names.push('Jade','Rose','Sun','Lilac','Snow','Ruby','Ocean','Lime')
 colors.push('36e698','ff78cd','ffdc48','ba87ff','ffffff','ff4141','507afa','b0e647')
 const players=Array.from({length:lan?10:2},(_,id)=>fox(id))
 const outfits=[{skin:'Fox'},{skin:'Kitsune'}]
 for(const [id,outfit] of outfits.entries()){
   try{
+    outfit.name=race.nickname(localStorage.getItem('kitsune-'+id+'-name'))
     const saved=localStorage.getItem('kitsune-'+id+'-skin')
     if(Object.hasOwn(coats,saved))outfit.skin=saved
   }catch{}
+  if(!lan&&outfit.name)names[id]=outfit.name
   dress(players[id],outfit.skin)
 }
 if(picking)setupSkinScreen()
 function setupSkinScreen(){
   const screen=$('#skins'), grid=$('#wardrobe'), tabs=document.querySelectorAll('#skinPlayers button')
   let destination, current=0
+  const fields=document.querySelectorAll('#nameFields input')
+  fields.forEach((input,id)=>{
+    input.value=outfits[id].name||''
+    input.onfocus=()=>selectPlayer(id)
+    input.oninput=()=>{
+      outfits[id].name=race.nickname(input.value)
+      try{localStorage.setItem('kitsune-'+id+'-name',outfits[id].name)}catch{}
+    }
+  })
   function selectPlayer(id){
     current=id
     screen.style.setProperty('--player','#'+colors[id])
@@ -507,7 +517,11 @@ function setupSkinScreen(){
     destination=link
     const [target,level]=link.hash.split('/')
     tabs[1].hidden=target!=='#duo'
+    fields[1].parentElement.hidden=tabs[1].hidden
+    $('#nameFields span').textContent=target==='#duo'?'P1 name':target==='#multi'?'LAN nickname':'Your name'
+    fields[0].placeholder=target==='#multi'?'Auto-assign':'Ember'
     $('#skinMode').textContent=link.querySelector('b').textContent+' · '+level
+    if(level==='Hacker')$('#skinMode').textContent+=' · '+race.maxHealth+' HP · −'+race.touchDamage+' HP per AI touch'
     $('#playSkin').textContent=target==='#multi'?'Join lobby →':'Start race →'
     if(!grid.children.length)buildGallery()
     selectPlayer(0)
@@ -605,6 +619,14 @@ function timeout(){
     ? 'Level '+active[0].level+' · '+active[0].score+'/'+active[0].level*50+' points'
     : id===null?'Draw!':names[id]+' wins!'
 }
+function showHealth(meter,health){
+  const previous=Number(meter.dataset.hp)
+  if(previous===health)return
+  meter.dataset.hp=health
+  meter.textContent=health+' / '+race.maxHealth+' HP'
+  meter.style.setProperty('--hp',health/race.maxHealth*100+'%')
+  if(health<previous)meter.animate([{backgroundColor:'#ff4158',transform:'scale(1.04)'},{backgroundColor:'transparent',transform:'scale(1)'}],350)
+}
 function update(p){
   p.card.querySelector('span').textContent='Lv '+p.level+' · '+p.score+'/'+(50*p.level)
   p.card.querySelector('.track div').style.width=Math.min(100,2*p.score/p.level)+'%'
@@ -621,22 +643,27 @@ function reset(){
   for(const p of players){
     p.g.visible=active.includes(p)
     p.card.hidden=!p.g.visible
+    p.card.querySelector('strong').textContent='P'+(p.id+1)+' · '+names[p.id]
     p.g.position.set(active.length===1?0:p.id?6:-6,0,0)
     p.heading=p.body.rotation.y=0
     p.level=1
     p.score=0
+    race.resetHealth(p)
+    const meter=p.card.querySelector('.health')
+    meter.hidden=!bots.length
+    if(bots.length)showHealth(meter,p.health)
     race.resetAbility(p)
     update(p)
   }
   while(fruits.length)scene.remove(fruits.pop().g)
   fruitRules.seed(22,spawn)
-  $('#hint').textContent=(active.length===1?'Move with WASD or arrows':'Ember uses WASD · Frost uses arrows')+' · Collect fruit to clear all 10 levels'
+  $('#hint').textContent=(active.length===1?'Move with WASD or arrows':names[0]+' uses WASD · '+names[1]+' uses arrows')+' · Collect fruit to clear all 10 levels'
 }
 function menu(winner){
   if(started)remaining=Math.max(0,endsAt-performance.now())
   keys.clear()
   $('h2').textContent=winner?names[winner.id]+' wins!':'Paused'
-  $('p').textContent=winner?'All 10 levels cleared.':'Collect 50 more points each level. Finish level 10 to win.'
+  $('dialog p').textContent=winner?'All 10 levels cleared.':'Collect 50 more points each level. Finish level 10 to win.'
   $('#resume').hidden=won
   dialog.showModal()
 }
@@ -694,6 +721,16 @@ function step(dt,t){
   }
   if(started&&bots.length){
     race.hunt(bots,fruits,dt,active,replaceFruit)
+    for(const p of active){
+      if(race.checkContact(p,bots))showHealth(p.card.querySelector('.health'),p.health)
+    }
+    if(active.some(p=>!p.health)){
+      won=true
+      const survivor=active.find(p=>p.health)
+      menu(survivor)
+      if(!survivor)$('dialog h2').textContent=active.length===1?'Game over':'Draw!'
+      $('dialog p').textContent=active.filter(p=>!p.health).map(p=>names[p.id]).join(' and ')+' ran out of health.'
+    }
     drawThieves(bots,t)
     $('#hint').textContent=stolenText(bots)
   }

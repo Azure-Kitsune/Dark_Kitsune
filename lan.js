@@ -1,7 +1,15 @@
 ﻿if(lan){
   const hud=$('#hud'),hint=$('#hint')
   hud.className='room'
-  hud.replaceChildren()
+  hud.innerHTML=`<details open>
+    <summary>Leaderboard <span id="myRank"></span><div class="health" hidden></div></summary>
+    <table aria-label="Live multiplayer standings">
+      <thead><tr><th>Rank</th><th>Player</th><th>Level</th><th>Points / Goal</th><th id="hpColumn" hidden>HP</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </details>`
+  const board=hud.querySelector('details'),body=hud.querySelector('tbody')
+  let previousPhase
   $('nav').innerHTML='<span id="count"></span><button id="start">Start race</button><button id="exit">Leave</button>'
   const start=$('#start')
   start.disabled=true
@@ -17,6 +25,7 @@
   onpageshow=e=>{if(e.persisted)location.reload()}
   const held=(a,b)=>Number(keys.has('Key'+a)||keys.has('Arrow'+b))
   function display(s){
+    for(const p of s.players)names[p.id]=p.name||race.defaultNames[p.id]
     bots=s.bots
     const count=s.players.length
     $('#count').textContent=count+' / 10'
@@ -27,24 +36,52 @@
     const result=(s.remaining===0?'Time’s up! ':'')+(s.winner===null?'Draw!':names[s.winner]+' wins!')
     const status={waiting:count<2?'Waiting for another player':'Start to use your difficulty for everyone',countdown:'Race starts in '+s.seconds,playing:'WASD or arrows · Clear level 10 to win',finished:result+' Next lobby in '+s.seconds}
     if(bots.length)status.playing=stolenText(bots)
+    const me=s.players.find(p=>p.id===s.id)
+    const meter=hud.querySelector('.health')
+    meter.hidden=$('#hpColumn').hidden=!bots.length
+    if(bots.length)showHealth(meter,me.health)
+    if(!me.health)status.playing='Out of health · Spectating'
     hint.textContent='You are '+names[s.id]+' · '+status[s.phase]
-    const rows=s.players.sort((a,b)=>b.level-a.level||b.score-a.score).map(p=>{
-      const c='#'+colors[p.id],mine=p.id===s.id
-      return '<div style="border:1px solid '+(mine?c:'transparent')+'"><b style="color:'+c+'">'+names[p.id]+'</b> Lv '+p.level+' · '+p.score+'/'+(50*p.level)+'</div>'
-    }).join('')
-    if(hud.dataset.rows!==rows){hud.innerHTML=rows;hud.dataset.rows=rows}
+    if(previousPhase!==s.phase){
+      if(s.phase==='playing')board.open=false
+      if(s.phase==='finished'||s.phase==='waiting')board.open=true
+      previousPhase=s.phase
+    }
+    const ranking=race.standings(s.players)
+    const rows=JSON.stringify(ranking.map(p=>[p.id,p.name,p.level,p.score,p.id===s.id,bots.length,p.health]))
+    if(hud.dataset.rows!==rows){
+      const rank=ranking.find(p=>p.id===s.id).rank
+      $('#myRank').textContent='#'+rank+' of '+count+' · Lv '+me.level+' · '+me.score+'/'+(50*me.level)
+      body.replaceChildren(...ranking.map(p=>{
+        const row=document.createElement('tr')
+        row.dataset.rank=p.rank
+        row.insertCell().textContent='#'+p.rank
+        const label=row.insertCell()
+        label.style.color='#'+colors[p.id]
+        label.textContent=names[p.id]
+        if(p.id===s.id){
+          row.className='mine'
+          label.append(' (you)')
+        }
+        row.insertCell().textContent=p.level
+        row.insertCell().textContent=p.score+' / '+(50*p.level)
+        if(bots.length)row.insertCell().textContent=p.health||'Out'
+        return row
+      }))
+      hud.dataset.rows=rows
+    }
     for(const p of players){
       p.target=s.players.find(o=>o.id===p.id)
       if(p.target)dress(p,p.target.skin||'Fox')
       if(p.target&&!p.g.visible)p.g.position.set(p.target.x,0,p.target.z)
-      p.g.visible=!!p.target
+      p.g.visible=!!p.target?.health
     }
     for(const item of [...fruits])if(!s.fruit.some(f=>f.id===item.id)){
       scene.remove(item.g)
       fruits.splice(fruits.indexOf(item),1)
     }
     for(const f of s.fruit)if(!fruits.some(o=>o.id===f.id))spawn(f.type,f)
-    marker.visible=true
+    marker.visible=me.health>0
     marker.owner=players[s.id]
   }
   window.drawRoom=now=>{

@@ -23,6 +23,7 @@ function spawn(type){
   fruit.push(f)
 }
 function place(p){
+  race.resetHealth(p)
   race.resetAbility(p)
   Object.assign(p,{x:5*(p.id%5-2),z:p.id<5?-3:3,level:1,score:0,angle:0,moving:false,dx:0,dz:0})
 }
@@ -56,6 +57,7 @@ function tick(){
   }
   if(phase!=='playing')return
   for(const p of room.values()){
+    if(!p.health)continue
     const len=Math.hypot(p.dx,p.dz)
     p.moving=len>0&&now-p.seen<350
     const speed=race.speed(p,.025,p.x,p.z,p.dx&&p.dz)
@@ -81,6 +83,20 @@ function tick(){
     fruit.splice(fruit.indexOf(item),1)
     spawn(fruitRules.roll())
   })
+  if(bots.length){
+    let alive=0,lastAlive=null
+    for(const p of room.values()){
+      if(p.health)race.checkContact(p,bots)
+      if(p.health){alive++;lastAlive=p.id}
+      else p.moving=false
+    }
+    if(!alive||(alive===1&&room.size>1)){
+      winner=lastAlive
+      phase='finished'
+      finalTime=endsAt-now
+      deadline=now+6000
+    }
+  }
 }
 const server=http.createServer((req,res)=>{
   res.setHeader('Cache-Control','no-store')
@@ -109,7 +125,7 @@ const server=http.createServer((req,res)=>{
       const used=new Set([...room.values()].map(p=>p.id))
       let id=0
       while(used.has(id))id++
-      const p={id,skin:skins.has(msg.skin)?msg.skin:'Fox'}
+      const p={id,name:race.nickname(msg.name)||race.defaultNames[id],skin:skins.has(msg.skin)?msg.skin:'Fox'}
       place(p)
       room.set(key,p)
     }
@@ -125,7 +141,7 @@ const server=http.createServer((req,res)=>{
       phase='countdown'
       deadline=Date.now()+3000
     }
-    const players=[...room.values()].map(({id,x,z,level,score,angle,moving,skin})=>({id,x,z,level,score,angle,moving,skin}))
+    const players=[...room.values()].map(({id,name,x,z,level,score,angle,moving,skin,health})=>({id,name,x,z,level,score,angle,moving,skin,health}))
     const remaining=phase==='playing'?Math.max(0,endsAt-Date.now()):phase==='finished'?finalTime:race.durations[difficulty]
     send({key,id:p.id,bots,phase,winner,difficulty,remaining,seconds:Math.ceil((deadline-Date.now())/1000),players,fruit})
   })

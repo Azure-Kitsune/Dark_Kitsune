@@ -1,6 +1,29 @@
 ﻿const server=require('./server.cjs')
 const assert=require('node:assert/strict')
 const race=require('./race.js')
+const target={x:0,z:0,level:10,score:50,id:1}
+const attackers=[{x:0,z:0},{x:3,z:0}]
+race.resetHealth(target)
+assert.equal(target.health,500)
+assert.equal(race.checkContact(target,attackers),10)
+assert.equal(target.health,490)
+for(let i=0;i<100;i++)assert.equal(race.checkContact(target,attackers),0)
+attackers[1].x=0
+assert.equal(race.checkContact(target,attackers),10)
+for(let i=0;i<25;i++){
+  target.x=4
+  race.checkContact(target,attackers)
+  target.x=0
+  race.checkContact(target,attackers)
+}
+assert.equal(target.health,0)
+assert.equal(race.winner([target]),null)
+assert.equal(race.winner([target,{id:2,health:10,level:1,score:0}]),2)
+race.resetHealth(target)
+assert.equal(race.checkContact(target,[]),0)
+assert.equal(race.checkContact(target,attackers),20)
+assert.equal(target.health,480)
+console.log('AI contact, separation, elimination and health reset passed')
 function racer(skin,level=1){
   const player={skin,level,score:0}
   race.resetAbility(player)
@@ -42,6 +65,8 @@ assert.deepEqual(Object.values(race.durations).map(ms=>race.clock(ms)),['10:00',
 assert.equal(race.clock(1),'00:01')
 assert.equal(race.clock(-1),'00:00')
 const a={id:0,level:2,score:5}
+const standings=race.standings([a,{id:1,level:1,score:45},{id:2,level:2,score:5},{id:3,level:2,score:10}])
+assert.deepEqual(standings.map(p=>[p.id,p.rank]),[[3,1],[0,2],[2,2],[1,4]])
 assert.equal(race.winner([a,{id:1,level:1,score:45}]),0)
 assert.equal(race.winner([a,{id:1,level:2,score:10}]),1)
 assert.equal(race.winner([a,{id:1,level:2,score:5}]),null)
@@ -84,6 +109,7 @@ server.listen(0,'127.0.0.1',async()=>{
     assert.equal(first.players.length,10)
     clients.forEach((client,i)=>assert.equal(first.players.find(p=>p.id===client.id).skin,skins[i]))
     assert.equal(first.bots.length,2)
+    assert.ok(first.players.every(p=>p.health===500))
     assert.equal(first.remaining,1500)
     assert.equal((await play({key:clients[1].key,difficulty:'Easy'})).difficulty,'Hacker')
     await wait(3100)
@@ -95,7 +121,10 @@ server.listen(0,'127.0.0.1',async()=>{
     assert.equal(state.fruit.length,32)
     assert.notDeepEqual(state.bots,first.bots)
     await play({key:clients[4].key,leave:true})
-    const replacement=await play({join:true,skin:'Rainbow Kitsune'})
+    assert.equal(first.players[0].name,race.defaultNames[first.players[0].id])
+    const replacement=await play({join:true,skin:'Rainbow Kitsune',name:'  Moon   Fox  '})
+    const observer=await play({key:clients[0].key})
+    assert.equal(observer.players.find(p=>p.id===replacement.id).name,'Moon Fox')
     assert.equal(replacement.id,clients[4].id)
     assert.equal(replacement.players.find(p=>p.id===replacement.id).skin,'Rainbow Kitsune')
     assert.ok(state.remaining>0&&state.remaining<race.durations.Hacker)

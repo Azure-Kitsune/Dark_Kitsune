@@ -1,6 +1,29 @@
 ﻿'use strict'
 const race = {
   playerSpeed:10,
+  maxHealth:500,
+  touchDamage:10,
+  resetHealth(p){
+    p.health=this.maxHealth
+    p.touching=new Set()
+  },
+  checkContact(p,bots,position=p){
+    const before=p.health
+    for(const bot of bots){
+      const distance=Math.hypot(position.x-bot.x,position.z-bot.z)
+      if(distance>1.25)p.touching.delete(bot)
+      if(distance<=1.15&&!p.touching.has(bot)){
+        p.touching.add(bot)
+        p.health=Math.max(0,p.health-this.touchDamage)
+      }
+    }
+    return before-p.health
+  },
+  defaultNames:['Ember','Frost','Jade','Rose','Sun','Lilac','Snow','Ruby','Ocean','Lime'],
+  nickname(value){
+    if(typeof value!=='string')return ''
+    return value.replace(/[\p{Cc}\u202a-\u202e\u2066-\u2069]/gu,'').trim().replace(/\s+/g,' ').slice(0,16).replace(/[\uD800-\uDBFF]$/,'').trim()
+  },
   abilities:{
     Fox:'+3 points per fruit',
     Kitsune:'Collect fruit from 35% farther away',
@@ -64,6 +87,7 @@ const race = {
     let level=bots[0].level
     let leader
     for(const p of players){
+      if(p.health===0)continue
       level=Math.max(level,p.level)
       if(!leader||p.level>leader.level||p.level===leader.level&&p.score>leader.score)leader=p
     }
@@ -107,9 +131,18 @@ const race = {
     const seconds=Math.max(0,Math.ceil(ms/1000))
     return [Math.floor(seconds/60),seconds%60].map(n=>String(n).padStart(2,'0')).join(':')
   },
+  standings(players){
+    const sorted=[...players].sort((a,b)=>(a.health===0)-(b.health===0)||b.level-a.level||b.score-a.score||a.id-b.id)
+    let rank=1
+    return sorted.map((p,i)=>{
+      const prev=sorted[i-1]
+      if(i&&((prev.health===0)!==(p.health===0)||prev.level!==p.level||prev.score!==p.score))rank=i+1
+      return {...p,rank}
+    })
+  },
   winner(players){
-    const [first,second]=[...players].sort((a,b)=>b.level-a.level||b.score-a.score)
-    return second&&first.level===second.level&&first.score===second.score ? null : first.id
+    const [first,second]=this.standings(players)
+    return !first||first.health===0||second?.rank===1 ? null : first.id
   }
 }
 if(typeof module!=='undefined')module.exports=race

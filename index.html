@@ -22,6 +22,8 @@ strong{color:var(--color)}
 small,kbd{color:#abb9d7;letter-spacing:1px;font:600 11px 'Segoe UI',sans-serif}
 .track{height:6px;background:#303852;border-radius:6px;margin-top:10px}
 .track div{height:100%;background:var(--color);border-radius:inherit;transition:width .2s}
+.health{margin-top:6px;color:#fff;font-size:12px;text-align:center;font-variant-numeric:tabular-nums;border-radius:5px;background-image:linear-gradient(90deg,#166754 var(--hp),#632438 var(--hp));line-height:1.45}
+.room .health{margin:0 10px 8px}
 #goal{text-align:center;min-width:100px}
 #goal b{display:block;font-size:22px}
 footer{bottom:3%;justify-content:center;gap:6px 1.8vw;flex-wrap:wrap;font-size:clamp(11px,1.3vw,14px)}
@@ -31,9 +33,18 @@ dialog{text-align:center;padding:30px;max-width:90vw}
 dialog::backdrop{background:#040720aa}
 #resume{background:#ff916d;color:#151425}
 @media(max-width:680px){body{font-size:11px}button,select,.card{padding:8px}nav,.row{gap:5px}kbd{display:none}#goal b{font-size:16px}#goal{min-width:64px}footer{gap:10px}}
-#hud.room{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;top:max(11%,62px)}
-.room div{padding:4px;background:#111b33ef;border-radius:6px;font-size:clamp(10px,1vw,14px);text-align:center}
-.room b{margin-right:6px}
+#hud.room{top:max(11%,68px);z-index:2;pointer-events:none}
+.room details{width:min(420px,100%);max-height:calc(100dvh - 100px);overflow:auto;background:#10182ef7;border:1px solid #ffffff30;border-radius:14px;pointer-events:auto}
+.room summary{cursor:pointer;padding:11px 12px;position:sticky;top:0;background:#17213a;font-weight:700}
+#myRank{float:right;color:#81e8ff}
+.room table{width:100%;border-collapse:collapse;text-align:center;font-variant-numeric:tabular-nums}
+.room :is(th,td){padding:7px 4px;border-top:1px solid #ffffff14}
+.room th{font-size:11px;color:#abb9d7}
+.room :is(th,td):nth-child(2){text-align:left;overflow-wrap:anywhere;max-width:35vw}
+.room .mine{background:#36638f50;box-shadow:inset 3px 0 #81e8ff}
+.room [data-rank="1"] td:first-child{color:#ffda69}
+.room [data-rank="2"] td:first-child{color:#d2e3ff}
+.room [data-rank="3"] td:first-child{color:#ffac88}
 #choices{position:fixed;inset:0;background:linear-gradient(#080e21aa,#080e21dd);display:grid;place-content:center;text-align:center;overflow:auto;padding:20px}
 #choices[hidden],body.picking> :is(header,section,footer,#hint){display:none}
 #choices h1{font-size:clamp(30px,6vw,78px);letter-spacing:-.045em}
@@ -83,6 +94,13 @@ nav #music{max-width:25vw;padding:9px 4px;color:#6be5fc}
 #raceTip{margin:12px auto;color:#d6dfee;font-size:13px;line-height:1.6}
 #skinActions{position:sticky;bottom:0;display:flex;justify-content:center;gap:12px;padding:10px;background:#080e21ec;width:fit-content;margin:auto;border-radius:20px}
 #playSkin{background:#ffac88;color:#10182e}
+#nameFields{margin:10px auto}
+#nameFields label{display:inline-block;margin:4px;color:#ffac88}
+#nameFields label[hidden]{display:none}
+#nameFields label+label{color:#6be5fc}
+#nameFields input{font:inherit;color:white;background:#080e21;padding:9px 12px;border:1px solid #ffffff40;border-radius:10px;width:16ch}
+#nameFields input:focus{outline:2px solid var(--player)}
+.card strong{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 @media(max-width:860px){#wardrobe{grid-template-columns:repeat(4,1fr)}}
 @media(max-width:540px){#wardrobe{grid-template-columns:repeat(3,1fr);gap:6px}#skins button{padding:9px 6px}}
 #choices{justify-items:center;grid-template-columns:minmax(0,1fr)}
@@ -113,15 +131,19 @@ nav #music{max-width:25vw;padding:9px 4px;color:#6be5fc}
 <small id="skinMode"></small>
 <h1>CHOOSE YOUR <em>SKIN</em></h1>
 <div id="raceTip"></div>
+<div id="nameFields">
+<label><span>Your name</span> <input maxlength="16" placeholder="Ember" autocomplete="off" spellcheck="false"></label>
+<label>P2 name <input maxlength="16" placeholder="Frost" autocomplete="off" spellcheck="false"></label>
+</div>
 <div id="skinPlayers" role="group" aria-label="Choose player"><button></button> <button></button></div>
 <div id="wardrobe" role="group" aria-label="Skins"></div>
 <div id="skinActions"><button id="skinBack">← Back</button><button id="playSkin">Start race →</button></div>
 </div>
 <header><h1>DARK<em>_KITSUNE</em></h1><time id="timer" role="timer">10:00</time><nav><button id="modes">Modes</button><button id="pause">Ⅱ Pause</button></nav></header>
 <section id="hud">
-<div class="card"><div class="row"><strong>P1 · Ember</strong><kbd>W A S D</kbd><span></span></div><div class="track"><div></div></div></div>
+<div class="card"><div class="row"><strong>P1 · Ember</strong><kbd>W A S D</kbd><span></span></div><div class="track"><div></div></div><div class="health" hidden></div></div>
 <div id="goal"><small>RACE TO</small><b>LEVEL 10</b></div>
-<div class="card" id="blue"><div class="row"><strong>P2 · Frost</strong><kbd>← ↑ ↓ →</kbd><span></span></div><div class="track"><div></div></div></div>
+<div class="card" id="blue"><div class="row"><strong>P2 · Frost</strong><kbd>← ↑ ↓ →</kbd><span></span></div><div class="track"><div></div></div><div class="health" hidden></div></div>
 </section>
 <div id="hint"></div>
 <footer></footer>
