@@ -4,7 +4,7 @@ const http=require('node:http')
 const fs=require('node:fs')
 const os=require('node:os')
 const {randomUUID}=require('node:crypto')
-const files=new Map(['index.html','game.js','race.js','fruits.js','three.min.js','lan.js'].map(name=>['/'+name,fs.readFileSync(__dirname+'/'+name)]))
+const files=new Map(['index.html','game.js','race.js','fruits.js','three.min.js','lan.js','music.js'].map(name=>['/'+name,fs.readFileSync(__dirname+'/'+name)]))
 files.set('/index.html',files.get('/index.html').toString().replace('<script src="game.js">','<script>window.kitsuneRoom=true</script><script src="game.js">'))
 const room=new Map(), fruit=[]
 let difficulty='Easy'
