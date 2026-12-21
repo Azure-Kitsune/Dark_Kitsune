@@ -39,7 +39,11 @@ const race = {
     Tiger:'+15 points every fourth fruit',
     Rabbit:'+35% speed near the arena edges',
     Panda:'+10 points per Common fruit',
-    'VEX IQ Robot':'+20% speed moving up, down, left or right'
+    'VEX IQ Robot':'+20% speed moving up, down, left or right',
+    Human:'+5 points for Rare or better scoring fruit',
+    Cheetah:'+50% speed for 2 seconds every third fruit',
+    Glitch:'Double points every fifth fruit',
+    ChatGPT:'+8 points for repeating a fruit color'
   },
   resetAbility(p){
     p.boost=0
@@ -52,6 +56,7 @@ const race = {
     let bonus=0
     switch(p.skin){
       case 'Azure Kitsune': if(boosted)bonus=.3; break
+      case 'Cheetah': if(boosted)bonus=.5; break
       case 'Mare': bonus=.15; break
       case 'Wolf': bonus=.03*(p.level-1); break
       case 'Panther': if(diagonal)bonus=.25; break
@@ -68,6 +73,10 @@ const race = {
     let bonus=0
     switch(p.skin){
       case 'Fox': bonus=3; break
+      case 'Human': if(type>0&&points!==null)bonus=5; break
+      case 'Glitch': if(p.fruitCount%5===0)bonus=points??0; break
+      case 'ChatGPT': if(p.lastFruit===type)bonus=8; break
+      case 'Cheetah': if(p.fruitCount%3===0)p.boost=2; break
       case 'Azure Kitsune': p.boost=2; break
       case 'Rainbow Kitsune': if(p.lastFruit!==null&&p.lastFruit!==type)bonus=6; break
       case 'Tiger': if(p.fruitCount%4===0)bonus=15; break

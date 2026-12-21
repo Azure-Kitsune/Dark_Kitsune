@@ -299,7 +299,11 @@ const coats={
   Tiger:['#f59532','#fff2d4','#30202a'],
   Rabbit:['#efe6d9','#ffafbe','#ae887b'],
   Panda:['#faf6ee','#f5eee0','#242639'],
-  'VEX IQ Robot':['#238de4','#e7edf4','#283343']
+  'VEX IQ Robot':['#238de4','#e7edf4','#283343'],
+  Human:['#ba714d','#12bba7','#212b48'],
+  Cheetah:['#e5a23d','#fff2d0','#241a1a'],
+  Glitch:['#372068','ff38b4','32f4ff'],
+  ChatGPT:['#e9f6fa','#0da982','#102936']
 }
 const skinDetails={
   Fox:'Orange coat and a white-tipped tail',
@@ -313,7 +317,11 @@ const skinDetails={
   Tiger:'Orange coat with dark stripes',
   Rabbit:'Long ears and a hopping stride',
   Panda:'Round ears, black paws and eye patches',
-  'VEX IQ Robot':'Four-wheel drive, blue beams and twin front sensors'
+  'VEX IQ Robot':'Four-wheel drive, blue beams and twin front sensors',
+  Human:'Runner with a teal jacket, orange cap and trainers',
+  Cheetah:'Golden spotted coat, black tear marks and a ringed tail',
+  Glitch:'A pixel fox with a split neon tail and drifting pixels',
+  ChatGPT:'A hovering white and teal robot with a spinning halo'
 }
 const rainbow=['ff354f','ff8529','ffe339','99ed35','12e495','25dfff','478aff','9e57ff','ff50cb']
 const oval=new T.SphereGeometry(.5,14,10)
@@ -380,19 +388,153 @@ function robot(parent){
     scanner.rotation.y=moving?0:.21*Math.sin(t*2)
   }}
 }
+function runner(parent){
+  const root=group(parent,0,0,0),legs=[]
+  const [skin,jacket,pants]=coats.Human
+  const cap='#ff633c',hair='#32212a',white='#fff6db'
+  const torso=group(root,0,.89,0)
+  mesh(torso,oval,jacket,0,.31,0,.66,.82,.45)
+  mesh(torso,box,white,0,.35,.218,.035,.52,.026)
+  mesh(torso,oval,pants,0,.025,0,.56,.36,.41)
+  mesh(torso,oval,skin,0,.69,0,.25,.29,.25)
+  const head=group(torso,0,.98,.04)
+  mesh(head,oval,skin,0,0,0,.62,.68,.59)
+  mesh(head,oval,hair,0,.075,-.09,.67,.65,.54)
+  mesh(head,oval,cap,0,.24,-.01,.71,.42,.69)
+  mesh(head,oval,cap,0,.175,.30,.68,.072,.46)
+  mesh(head,oval,skin,0,-.05,.285,.09,.105,.08)
+  mesh(head,oval,hair,0,-.145,.261,.12,.022,.021)
+  for(const side of [-1,1]){
+    mesh(head,oval,skin,side*.304,-.025,0,.10,.18,.11)
+    mesh(head,oval,hair,side*.125,.016,.273,.066,.106,.048)
+    mesh(head,oval,'ffffff',side*.125,.04,.295,.021,.021,.014)
+    const arm=group(torso,side*.33,.55,0)
+    mesh(arm,oval,jacket,0,-.155,0,.195,.49,.21)
+    const elbow=group(arm,0,-.33,0)
+    mesh(elbow,oval,jacket,0,-.135,0,.17,.41,.17)
+    mesh(elbow,oval,skin,0,-.34,0,.155,.19,.16)
+    const leg=group(root,side*.153,.88,0)
+    mesh(leg,oval,pants,0,-.18,0,.257,.56,.28)
+    const knee=group(leg,0,-.39,0)
+    mesh(knee,oval,pants,0,-.17,0,.20,.49,.22)
+    mesh(knee,oval,cap,0,-.36,.07,.235,.20,.39)
+    mesh(knee,oval,white,0,-.435,.07,.242,.11,.404).name='paw'
+    legs.push({leg,knee,arm,elbow,side})
+  }
+  return {root,head,legs,human:true,animate(t,moving){
+    const stride=moving?Math.sin(t*14):0
+    torso.rotation.x=moving?.17:.025*Math.sin(t*3)
+    torso.rotation.y=.17*stride
+    head.rotation.y=-torso.rotation.y*.8
+    head.rotation.x=-torso.rotation.x*.7
+    for(const {leg,knee,arm,elbow,side} of legs){
+      leg.rotation.x=moving?side*stride*.78-.22:0
+      knee.rotation.x=moving?.26+1.1*Math.max(0,-side*Math.cos(t*14)):0
+      arm.rotation.x=-side*stride*.84+.15
+      elbow.rotation.x=moving?-1.25:-.27
+    }
+  }}
+}
+const spotMap=texture(512,256,ctx=>{
+  ctx.fillStyle='#fff'
+  ctx.fillRect(0,0,512,256)
+  ctx.fillStyle='#221b1a'
+  for(let row=0;row<10;row++)for(let col=0;col<16;col++){
+    ctx.beginPath()
+    ctx.ellipse(16+32*col+rand(-6,6),13+25*row+rand(-5,5),rand(6,10),rand(4,7),rand(0,3),0,Math.PI*2)
+    ctx.fill()
+  }
+})
+const spottedCoat=new T.MeshLambertMaterial({color:coats.Cheetah[0],map:spotMap})
+function glitchFox(parent){
+  const [violet,pink,cyan]=coats.Glitch
+  const root=group(parent,0,0,0),head=group(root,0,1.04,.53)
+  const legs=[],tails=[],pixels=[]
+  mesh(root,box,violet,0,.65,-.12,.78,.62,1.32)
+  mesh(head,box,'#251d4c',0,0,0,1.05,.78,.84)
+  mesh(head,box,'#bfbafe',0,-.18,.47,.52,.26,.26)
+  mesh(head,box,'#140d28',0,-.09,.61,.18,.12,.09)
+  for(const s of [-1,1]){
+    const accent=s<0?pink:cyan
+    mesh(head,box,violet,s*.35,.5,0,.29,.4,.32)
+    mesh(head,box,accent,s*.35,.53,.16,.14,.22,.03)
+    mesh(head,box,accent,s*.29,.085,.432,.26,.095,.04).rotation.z=s*.19
+    mesh(root,box,accent,s*.4,.72,-.15,.04,.085,1.08)
+    const tail=group(root,s*.16,.72,-.67)
+    tail.rotation.y=s*.38
+    mesh(tail,box,violet,0,0,-.4,.32,.32,.88)
+    mesh(tail,box,accent,0,0,-.94,.3,.3,.27)
+    tails.push(tail)
+    for(const z of [-.47,.34]){
+      const leg=group(root,s*.265,.48,z)
+      mesh(leg,box,'#201a41',0,-.2,0,.22,.45,.24)
+      mesh(leg,box,accent,0,-.41,.02,.24,.12,.27)
+      legs.push({leg,phase:s*Math.sign(z)})
+    }
+    for(let i=0;i<6;i++)pixels.push({s,i,m:mesh(root,box,accent,s*.63,.5+i*.15,-i*.26,.09)})
+  }
+  function animate(t,moving){
+    head.position.x=Math.sin(t*5)>.92?.06:0
+    for(const {leg,phase} of legs)leg.rotation.x=moving?phase*.62*Math.sin(t*16):0
+    tails.forEach((tail,i)=>tail.rotation.x=.54+.16*Math.sin(t*5+i))
+    for(const {s,i,m} of pixels){
+      const phase=(i/6+t*(moving?1.55:.45))%1
+      m.position.set(s*(.57+phase*.36),.48+i*.15,.25-phase*1.95)
+      m.scale.set(.05+.19*phase,.065,.075)
+    }
+  }
+  animate(0,false)
+  return {root,animate}
+}
+function chatBot(parent){
+  const [white,teal,black]=coats.ChatGPT
+  const root=group(parent,0,0,0),shell=group(root,0,.93,0)
+  mesh(shell,oval,white,0,-.24,0,.83,.89,.74)
+  mesh(shell,oval,teal,0,-.58,0,.54,.22,.54)
+  mesh(shell,oval,white,0,.36,0,1.24,.98,1.05)
+  mesh(shell,oval,black,0,.34,.29,1.11,.76,.62)
+  const eyes=[],arms=[]
+  for(const s of [-1,1]){
+    eyes.push(mesh(shell,oval,'51ffe0',s*.19,.36,.58,.106,.215,.065))
+    mesh(shell,oval,teal,s*.58,.36,0,.22,.43,.43)
+    arms.push(mesh(shell,oval,white,s*.53,-.26,0,.26,.51,.33))
+  }
+  const emblem=group(shell,0,-.29,.36)
+  for(let i=0;i<6;i++){
+    const a=i*Math.PI/3
+    mesh(emblem,ring,'#078462',.073*Math.cos(a),.073*Math.sin(a),0,.085).scale.z=.12
+  }
+  const halo=group(shell,0,1,0)
+  flat(halo,ring,'65ffdb',0,0,0,.49)
+  mesh(halo,gem,'ffffff',.49,0,0,.11,.18,.11)
+  function animate(t,moving){
+    shell.position.y=.93+.065*Math.sin(t*3)
+    shell.rotation.x=moving?.24:.03*Math.sin(t*2)
+    halo.rotation.y=t*2.6
+    for(const eye of eyes)eye.scale.y=t%3.8>3.65?.035:.215
+    arms.forEach((arm,i)=>arm.rotation.z=(i?1:-1)*(.43+.16*Math.sin(4*t)))
+  }
+  animate(0,false)
+  return {root,robot:true,animate}
+}
 function animal(parent,kind){
+  if(kind==='Glitch')return glitchFox(parent)
+  if(kind==='ChatGPT')return chatBot(parent)
+  if(kind==='Human')return runner(parent)
   if(kind==='VEX IQ Robot')return robot(parent)
   const kitsune=kind.endsWith('Kitsune')
   const glowing=kitsune&&kind!=='Kitsune'
   const [fur,light,dark]=kind==='Thief'?['#412149','#311933','#201326']:coats[kind]
   const root=group(parent,0,0,0), legs=[],tails=[]
   const mare=kind==='Mare', bunny=kind==='Rabbit', panda=kind==='Panda'
-  const cat=kind==='Tiger'||kind==='Panther'
-  const hip=mare?.91:.63, height=mare?1.55:1.06
+  const cheetah=kind==='Cheetah'
+  const cat=kind==='Tiger'||kind==='Panther'||cheetah
+  const hip=mare?.91:cheetah?.79:.63, height=mare?1.55:cheetah?1.18:1.06
   const part=(color,x,y,z,w,h,d)=>mesh(root,oval,color,x,y,z,w,h,d)
   const slim=cat||kind==='Wolf'||kind==='Fox'
-  part(fur,0,hip,-.1,panda?1.1:slim?.72:.88,slim?.72:.84,bunny?1.22:1.54)
-  part(fur,0,hip+.035,-.49,bunny?.94:.81,.79,.8)
+  const body=part(fur,0,hip,-.1,panda?1.1:slim?.72:.88,slim?.72:.84,bunny?1.22:1.54)
+  const rump=part(fur,0,hip+.035,-.49,bunny?.94:.81,.79,.8)
+  if(cheetah)body.material=rump.material=spottedCoat
   part(light,0,hip,.42,.7,.73,.56)
   if(mare){
     part(fur,0,1.25,.47,.62,1.12,.64).rotation.x=.38
@@ -417,6 +559,10 @@ function animal(parent,kind){
         inner?.17:.33,ear*(inner?.69:1),inner?.11:.29).rotation.z=-s*.24
     }
     if(panda)face(dark,x*.78,.07,.355,.37,.4,.14).rotation.z=s*.5
+    if(cheetah){
+      face(dark,s*.264,-.07,.394,.062,.32,.09).rotation.z=s*.23
+      for(let i=0;i<3;i++)face(dark,s*(.09+i*.105),.29-i*.04,.333,.053,.062,.06)
+    }
     face(glowing?dark:kind==='Thief'?'ff325e':cat?'#99c95a':'#874726',x*.8,.075,.405,.16,.17,.1)
     face('#161427',x*.8,.075,.438,cat?.05:.105,.14,.06)
     face('ffffff',x*.8-.02,.11,.468,.04,.04,.03)
@@ -431,7 +577,8 @@ function animal(parent,kind){
       const leg=group(root,s*.28,hip,z)
       const back=z<0, knee=group(leg,0,-hip*.5,back?.065:-.045)
       legs.push({leg,knee,phase:bunny?Math.sign(z):s*Math.sign(z),back})
-      mesh(leg,oval,panda?dark:fur,0,-hip*.22,0,mare?.24:back?.38:.31,hip*.84,back?.48:.33)
+      const thigh=mesh(leg,oval,panda?dark:fur,0,-hip*.22,0,mare?.24:back?.38:.31,hip*.84,back?.48:.33)
+      if(cheetah)thigh.material=spottedCoat
       mesh(knee,oval,mare||panda?dark:fur,0,-hip*.18,0,.19,hip*.54,.21)
       const paw=mesh(knee,oval,mare||panda?dark:light,0,.105-hip*.5,.055,.24,.21,bunny&&back?.5:.32)
       paw.name='paw'
@@ -452,11 +599,12 @@ function animal(parent,kind){
     mesh(tail,oval,hue?'#'+hue:mare?dark:fur,0,0,-length*.44,width,width,length)
     if(glowing)mesh(tail,oval,hue||light,0,0,-length*.78,width*.94,width*.94,.42)
     const tip=hue||(mare||cat||glowing?dark:light)
+    if(cheetah)for(const z of [-.62,-.81,-.99])mesh(tail,oval,dark,0,0,z,.18,.18,.105)
     if(!bunny&&!panda)mesh(tail,oval,tip,0,0,-length*(glowing?1:.9),width*.8,width*.8,.43)
     tails.push({tail,rise,spread:tail.rotation.y})
   }
   return {root,head,legs,animate(t,moving){
-    const stride=t*16
+    const stride=t*(cheetah?21:16)
     head.rotation.x=moving?.12+.055*Math.sin(stride*2):.035*Math.sin(t*2.6)
     root.scale.y=moving?1:1+.014*Math.sin(t*2.6)
     for(const {leg,knee,phase,back} of legs){
@@ -782,7 +930,7 @@ function coatGeometry(){
 let strands
 const furMaterials=new Map()
 function detailHero(model,kind){
-  if(model.robot)return
+  if(!model.head||model.human)return
   const canine=kind==='Fox'||kind==='Wolf'||kind.endsWith('Kitsune')
   if(canine){
     model.head.scale.set(.76,.78,1.04)
@@ -993,7 +1141,7 @@ function renderHighlight(now){
     model.root.rotation.z=T.MathUtils.lerp(from.lean||0,to.lean||0,k)
     const follow=Math.max(0,elapsed-2.7)
     model.animate(time+follow*.24,from.x!==to.x||from.z!==to.z)
-    if(actor===hero&&!model.robot){
+    if(actor===hero&&model.head){
       model.head.rotation.x+=.27*Math.exp(-((elapsed-2.7)**2)/.07)
       // Plant the lowest paw on the field as the animal comes to rest.
       model.root.position.y=0
