@@ -43,7 +43,11 @@ const race = {
     Human:'+5 points for Rare or better scoring fruit',
     Cheetah:'+50% speed for 2 seconds every third fruit',
     Glitch:'Double points every fifth fruit',
-    ChatGPT:'+8 points for repeating a fruit color'
+    ChatGPT:'+8 points for repeating a fruit color',
+    Computer:'+12 points for Rare and Epic fruit',
+    AI:'+5% pickup range per level gained',
+    Fruit:'+10 points every second fruit',
+    Fire:'+30% speed from halfway through each level'
   },
   resetAbility(p){
     p.boost=0
@@ -59,6 +63,7 @@ const race = {
       case 'Cheetah': if(boosted)bonus=.5; break
       case 'Mare': bonus=.15; break
       case 'Wolf': bonus=.03*(p.level-1); break
+      case 'Fire': if(p.score>=25*p.level)bonus=.3; break
       case 'Panther': if(diagonal)bonus=.25; break
       case 'VEX IQ Robot': if(!diagonal)bonus=.20; break
       case 'Rabbit': if(Math.abs(x)>=11||Math.abs(z)>=5)bonus=.35; break
@@ -66,6 +71,7 @@ const race = {
     return this.playerSpeed*(1+bonus)
   },
   reach(p){
+    if(p.skin==='AI')return 1.12*(1+.05*(p.level-1))
     return 1.12*(p.skin==='Kitsune'?1.35:1)
   },
   pickup(p,type,points){
@@ -76,6 +82,8 @@ const race = {
       case 'Human': if(type>0&&points!==null)bonus=5; break
       case 'Glitch': if(p.fruitCount%5===0)bonus=points??0; break
       case 'ChatGPT': if(p.lastFruit===type)bonus=8; break
+      case 'Computer': if(type===1||type===2)bonus=12; break
+      case 'Fruit': if(p.fruitCount%2===0)bonus=10; break
       case 'Cheetah': if(p.fruitCount%3===0)p.boost=2; break
       case 'Azure Kitsune': p.boost=2; break
       case 'Rainbow Kitsune': if(p.lastFruit!==null&&p.lastFruit!==type)bonus=6; break

@@ -303,7 +303,11 @@ const coats={
   Human:['#ba714d','#12bba7','#212b48'],
   Cheetah:['#e5a23d','#fff2d0','#241a1a'],
   Glitch:['#372068','ff38b4','32f4ff'],
-  ChatGPT:['#e9f6fa','#0da982','#102936']
+  ChatGPT:['#e9f6fa','#0da982','#102936'],
+  Computer:['#ece1bc','#162a35','70ffad'],
+  AI:['#6946de','6effff','eb86ff'],
+  Fruit:['#f02e49','#85d837','#633021'],
+  Fire:['#fa3813','ff9426','fff091']
 }
 const skinDetails={
   Fox:'Orange coat and a white-tipped tail',
@@ -321,7 +325,11 @@ const skinDetails={
   Human:'Runner with a teal jacket, orange cap and trainers',
   Cheetah:'Golden spotted coat, black tear marks and a ringed tail',
   Glitch:'A pixel fox with a split neon tail and drifting pixels',
-  ChatGPT:'A hovering white and teal robot with a spinning halo'
+  ChatGPT:'A hovering white and teal robot with a spinning halo',
+  Computer:'A walking retro computer with a blinking green display',
+  AI:'A floating violet core surrounded by orbiting lights',
+  Fruit:'A red apple runner with a leafy crown',
+  Fire:'A little flame with a trail of rising sparks'
 }
 const rainbow=['ff354f','ff8529','ffe339','99ed35','12e495','25dfff','478aff','9e57ff','ff50cb']
 const oval=new T.SphereGeometry(.5,14,10)
@@ -517,7 +525,92 @@ function chatBot(parent){
   animate(0,false)
   return {root,robot:true,animate}
 }
+function mascot(parent,kind){
+  const root=group(parent,0,0,0),body=group(root,0,.94,0)
+  const [base,accent,bright]=coats[kind]
+  const feet=[],eyes=[],effects=[]
+  const walking=kind==='Computer'||kind==='Fruit'
+  const dark='#231c32'
+  if(walking){
+    for(const side of [-1,1]){
+      const leg=group(root,side*.29,.48,0)
+      mesh(leg,oval,dark,0,-.16,0,.17,.45,.17)
+      mesh(leg,oval,kind==='Fruit'?bright:accent,0,-.35,.07,.34,.26,.5)
+      feet.push(leg)
+    }
+  }
+  if(kind==='Computer'){
+    mesh(body,box,base,0,.1,0,1.2,1.05,.88)
+    mesh(body,box,accent,0,.16,.45,1.02,.68,.07)
+    mesh(body,box,accent,-.18,-.3,.45,.48,.05,.04)
+    mesh(body,box,bright,.41,-.3,.46,.09,.09,.04)
+    for(let i=0;i<5;i++)mesh(body,box,accent,0,.63,i*.092-.23,.59,.012,.036)
+    for(const side of [-1,1])eyes.push(mesh(body,box,bright,side*.22,.21,.5,.105,.21,.032))
+    mesh(body,box,bright,0,-.005,.5,.25,.04,.03)
+    const keyboard=group(body,0,-.4,.63)
+    keyboard.rotation.x=.28
+    mesh(keyboard,box,base,0,0,0,1.14,.09,.45)
+    for(const z of [-.1,.03,.15])mesh(keyboard,box,accent,0,.055,z,z===.15?.52:.94,.04,.075)
+  }else if(kind==='Fruit'){
+    for(const side of [-1,1]){
+      mesh(body,oval,base,side*.22,0,0,.96,1.18,1.23)
+      eyes.push(mesh(body,oval,dark,side*.22,.04,.607,.103,.22,.063))
+      mesh(body,oval,'ff9986',side*.38,-.078,.58,.15,.066,.06)
+      mesh(body,oval,bright,side*.68,-.12,.02,.19,.33,.24)
+    }
+    mesh(body,oval,dark,0,-.125,.555,.15,.066,.06)
+    mesh(body,oval,'fff9dd',-.34,.33,.48,.095,.21,.06).rotation.z=-.44
+    mesh(body,box,bright,0,.67,0,.105,.52,.1).rotation.z=-.25
+    effects.push(mesh(body,oval,accent,.34,.82,0,.77,.2,.35))
+    mesh(body,oval,'#429732',-.2,.7,0,.57,.18,.31).rotation.z=-.45
+  }else if(kind==='AI'){
+    mesh(body,ball,base,0,0,0,1.04)
+    mesh(body,oval,dark,0,0,.34,.82,.69,.47)
+    mesh(body,oval,accent,0,0,.55,.39,.39,.13)
+    mesh(body,oval,'ffffff',0,0,.61,.16,.16,.05)
+    for(let i=0;i<3;i++){
+      const orbit=group(body,0,0,0)
+      orbit.rotation.z=i*Math.PI/3
+      const hoop=mesh(orbit,ring,i===1?bright:accent,0,0,0,.85)
+      hoop.rotation.x=1.12
+      const spinner=group(hoop,0,0,0)
+      mesh(spinner,gem,'ffffff',1,0,0,.21,.29,.21)
+      effects.push(spinner)
+    }
+  }else{
+    mesh(body,oval,base,0,-.17,0,1.12,1.19,1.05)
+    mesh(body,oval,accent,0,-.24,.21,.98,1.02,.8)
+    mesh(body,oval,bright,0,-.4,.42,.65,.65,.44)
+    for(const side of [-1,1]){
+      eyes.push(mesh(body,oval,dark,side*.19,-.16,.56,.11,.215,.09))
+      mesh(body,cone,base,side*.39,.2,0,.45,1,.53).rotation.z=-side*.38
+    }
+    mesh(body,cone,base,0,.5,0,.95,1.48,.87)
+    mesh(body,cone,accent,0,.27,.24,.76,1.19,.61).rotation.z=-.17
+    for(let i=0;i<10;i++)effects.push(mesh(body,gem,i%2?accent:bright,0,0,0,.09))
+  }
+  function animate(t,moving){
+    feet.forEach((leg,i)=>leg.rotation.x=moving?(i?1:-1)*.75*Math.sin(16*t):0)
+    for(const eye of eyes)eye.scale.y=t%3.5>3.36?.04:.21
+    body.rotation.z=walking&&moving?.08*Math.sin(16*t):0
+    if(!walking)body.position.y=.94+.075*Math.sin(4*t)
+    if(kind==='Fruit')effects[0].rotation.z=.43+.19*Math.sin(5*t)
+    if(kind==='AI')effects.forEach((orb,i)=>orb.rotation.z=t*(2+i*.45)+i*2)
+    if(kind==='Fire'){
+      body.rotation.x=moving?-.28:0
+      body.scale.y=1+.065*Math.sin(12*t)
+      effects.forEach((spark,i)=>{
+        const u=(t*1.45+i*.1)%1
+        spark.position.set(Math.sin(i*4+u)*.53,u*1.45-.16,Math.cos(i*4)*.4-(moving?u*1.2:0))
+        spark.scale.setScalar(.15*(1-u))
+      })
+    }
+  }
+  animate(0,false)
+  return {root,robot:!walking,animate}
+}
 function animal(parent,kind){
+  if(['Computer','AI','Fruit','Fire'].includes(kind))return mascot(parent,kind)
   if(kind==='Glitch')return glitchFox(parent)
   if(kind==='ChatGPT')return chatBot(parent)
   if(kind==='Human')return runner(parent)
@@ -1023,10 +1116,11 @@ function replayLens(){
   },dispose(){target.dispose();material.dispose()}}
 }
 const clipUI=$('#highlight')
-let historyFrames=[],bestClip=null,playback=null,raceTime=0
+const highlights=new Map()
+let historyFrames=[],playback=null,raceTime=0
 function clearHighlights(){
   historyFrames=[]
-  bestClip=null
+  highlights.clear()
   raceTime=0
 }
 function pose(p){
@@ -1039,17 +1133,29 @@ function sampleRace(dt){
   while(historyFrames[0].time<raceTime-1.6)historyFrames.shift()
 }
 function saveHighlight(p,item,level,gain,end=pose(p)){
-  if(bestClip&&gain<bestClip.gain)return
+  const previous=highlights.get(p.id)
+  if(previous&&(!item||gain<previous.gain))return
   const frames=historyFrames.filter(frame=>frame.bots.length===bots.length).map(frame=>({...frame,actor:frame.actors[p.id]}))
   frames.push({time:raceTime,actor:end,actors:players.map(pose),bots:bots.map(b=>({...b})),fruit:fruits.slice()})
-  bestClip={frames,skin:p.skin,name:names[p.id],id:p.id,item,level,gain}
+  highlights.set(p.id,{frames,skin:p.skin,name:names[p.id],id:p.id,item,level,gain})
 }
-function startHighlight(after){
+function playHighlights(racers,after){
   if(playback)return
-  if(!bestClip||matchMedia('(prefers-reduced-motion: reduce)').matches){
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches){
     after()
     return
   }
+  const queue=racers.map(p=>{
+    if(!highlights.has(p.id)&&mode!=='solo')saveHighlight(p,null,p.target?.level??p.level,0)
+    return highlights.get(p.id)
+  }).filter(Boolean)
+  function next(){
+    if(!queue.length)return after()
+    startHighlight(queue.shift(),next)
+  }
+  next()
+}
+function startHighlight(bestClip,after){
   const {name,skin,id,item,level,frames}=bestClip
   const stage=group(scene,0,0,0)
   function actor(kind){
@@ -1076,21 +1182,23 @@ function startHighlight(after){
     stage.add(copy)
     return copy
   }
-  const fruit=replayFruit(item),nearby=new Map()
+  const fruit=item?replayFruit(item):null,nearby=new Map()
   for(const frame of frames)for(const f of frame.fruit){
     if(f!==item&&!nearby.has(f)&&Math.hypot(f.x-frame.actor.x,f.z-frame.actor.z)<12)
       nearby.set(f,replayFruit(f))
   }
-  const flecks=Array.from({length:26},(_,i)=>{
+  const flecks=Array.from({length:item?26:0},(_,i)=>{
     const color=i%3?tints[item.type]:'ffebb8'
     const m=mesh(stage,ball,color,0,0,0,.04)
     return {m,v:new T.Vector3(rand(-1.7,1.7),rand(1,3.8),rand(-1.7,1.7))}
   })
   const rim=new T.DirectionalLight(0xffdbac,1.6)
   stage.add(rim, rim.target)
-  const bounce=new T.PointLight('#'+tints[item.type],.45,3)
-  bounce.position.set(item.x,1,item.z)
-  stage.add(bounce)
+  const bounce=item?new T.PointLight('#'+tints[item.type],.45,3):null
+  if(bounce){
+    bounce.position.set(item.x,1,item.z)
+    stage.add(bounce)
+  }
   stage.traverse(m=>{
     if(m.isMesh&&!m.material.transparent&&!m.material.isMeshBasicMaterial){
       m.receiveShadow=true
@@ -1102,8 +1210,10 @@ function startHighlight(after){
   scene.fog=new T.Fog(renderer.getClearColor(new T.Color()),9,39)
   playback={stage,hero,enemies,rivals,nearby,fruit,flecks,rim,bounce,lens,fog,after,start:performance.now(),clip:bestClip}
   keys.clear()
-  clipUI.querySelector('strong').textContent=name+' · Level '+level
-  clipUI.querySelector('output').textContent=tiers[item.type]+' fruit'
+  clipUI.querySelector('small').textContent=item?'BEST MOMENT':'RACE REPLAY'
+  clipUI.querySelector('strong').textContent=(mode==='duo'?'P'+(id+1)+' · ':'')+name+' · Level '+level
+  clipUI.querySelector('output').textContent=item?tiers[item.type]+' fruit':skin+' · Final moments'
+  clipUI.querySelector('progress').value=0
   clipUI.hidden=false
   document.body.classList.add('replaying')
   $('#skipHighlight').focus()
@@ -1126,7 +1236,7 @@ function renderHighlight(now){
   const {frames,item,gain}=clip
   const elapsed=Math.max(0,(now-start)/1000)
   const progress=Math.min(1,elapsed/3.8)
-  const approach=Math.min(1,elapsed/2.7)
+  const approach=fruit?Math.min(1,elapsed/2.7):progress
   const time=T.MathUtils.lerp(frames[0].time,frames.at(-1).time,approach*(1.55-.55*approach))
   let i=0
   while(i<frames.length-2&&frames[i+1].time<=time)i++
@@ -1142,7 +1252,7 @@ function renderHighlight(now){
     const follow=Math.max(0,elapsed-2.7)
     model.animate(time+follow*.24,from.x!==to.x||from.z!==to.z)
     if(actor===hero&&model.head){
-      model.head.rotation.x+=.27*Math.exp(-((elapsed-2.7)**2)/.07)
+      if(fruit)model.head.rotation.x+=.27*Math.exp(-((elapsed-2.7)**2)/.07)
       // Plant the lowest paw on the field as the animal comes to rest.
       model.root.position.y=0
       pivot.updateMatrixWorld(true)
@@ -1162,9 +1272,9 @@ function renderHighlight(now){
     if(r.pivot.visible)move(r,a.actors[j],b.actors[j])
   })
   for(const [source,copy] of nearby)copy.visible=a.fruit.includes(source)
-  fruit.visible=approach<1
+  if(fruit)fruit.visible=approach<1
   const impact=elapsed-2.7
-  bounce.intensity=.32+3*Math.exp(-Math.abs(impact)*8)
+  if(bounce)bounce.intensity=.32+3*Math.exp(-Math.abs(impact)*8)
   for(const {m,v} of flecks){
     m.visible=impact>=0&&impact<.8
     if(!m.visible)continue
@@ -1172,7 +1282,7 @@ function renderHighlight(now){
     m.position.y-=4.905*impact*impact
     m.scale.setScalar(.058*(1-impact/.8))
   }
-  if(!fruit.visible)clipUI.querySelector('output').textContent=item.type===fruitRules.tydzy?'Tydzy · Level cleared!':tiers[item.type]+' fruit · +'+gain+' points'
+  if(fruit&&!fruit.visible)clipUI.querySelector('output').textContent=item.type===fruitRules.tydzy?'Tydzy · Level cleared!':tiers[item.type]+' fruit · +'+gain+' points'
   clipUI.querySelector('progress').value=progress
   const focus=hero.pivot.position
   const end=frames.at(-1).actor
@@ -1305,7 +1415,7 @@ function menu(winner,loss){
   }))
   $('#restart').textContent=!won?'Restart':winner&&!complete?'Next → '+nextDifficulty:'Start again · Easy'
   $('#resume').hidden=won
-  if(won)startHighlight(()=>dialog.showModal())
+  if(won)playHighlights(active,()=>dialog.showModal())
   else dialog.showModal()
 }
 $('#restart').onclick=()=>{
@@ -1384,6 +1494,7 @@ function step(dt,t){
         if(p.health)runs[p.id].save()
       }
       if(!p.health){
+        if(mode==='duo')saveHighlight(p,null,p.level,0)
         p.failedRun=true
         runs[p.id].forget()
         eliminated.push(p)

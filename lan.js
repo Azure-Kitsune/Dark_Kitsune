@@ -113,12 +113,13 @@
       p.g.visible=!!p.target?.health
     }
     const highlight=s.highlight
-    if(highlight&&highlight.item.id!==bestClip?.item.id){
+    if(highlight&&highlight.item.id!==highlights.get(s.id)?.item?.id){
       const {item,level,gain,x,z,angle}=highlight
       const fruit=fruits.find(f=>f.id===item.id)||spawn(item.type,item)
       saveHighlight(players[s.id],fruit,level,gain,{x,z,angle})
     }
-    if(phaseChanged&&s.phase==='finished')startHighlight(()=>{})
+    if(!me.health&&!highlights.has(s.id))saveHighlight(players[s.id],null,me.level,0)
+    if(phaseChanged&&s.phase==='finished')playHighlights([players[s.id]],()=>{})
     for(const item of [...fruits])if(!s.fruit.some(f=>f.id===item.id)){
       scene.remove(item.g)
       fruits.splice(fruits.indexOf(item),1)

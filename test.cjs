@@ -100,7 +100,18 @@ assert.equal(race.speed(cheetah,0,0,0,true),10)
 assert.equal(scoreFor('Glitch',[0,0,0,0,1]),40)
 assert.equal(scoreFor('ChatGPT',[0,0,1,1]),46)
 assert.equal(scoreFor('ChatGPT',[0,1,0]),20)
-console.log('All 16 skin abilities passed')
+assert.equal(scoreFor('Computer',[0,1,2,3]),74)
+assert.equal(scoreFor('Fruit',[0,0,0,0]),40)
+assert.equal(race.reach(racer('AI')),1.12)
+assert.equal(race.reach(racer('AI',10)),1.12*1.45)
+const fire=racer('Fire')
+race.pickup(fire,3,20)
+assert.equal(race.speed(fire,0,0,0,false),10)
+race.pickup(fire,0,5)
+assert.equal(race.speed(fire,0,0,0,false),13)
+race.pickup(fire,4,50)
+assert.equal(race.speed(fire,0,0,0,false),10)
+console.log('All 20 skin abilities passed')
 assert.deepEqual(Object.values(race.durations).map(ms=>race.clock(ms)),['10:00','05:00','03:00','03:00','02:00'])
 assert.equal(race.durations.Impossible,120000)
 assert.equal(race.thieves('Impossible').length,2)
@@ -156,7 +167,7 @@ server.listen(0,'127.0.0.1',async()=>{
     return (await fetch(url+'/play',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(msg)})).json()
   }
   try{
-    const skins=['Azure Kitsune','Dark Kitsune','Kitsune','Human','Glitch','ChatGPT','Panther','Tiger','Cheetah','VEX IQ Robot']
+    const skins=['Computer','AI','Fruit','Fire','Glitch','ChatGPT','Panther','Tiger','Cheetah','VEX IQ Robot']
     const clients=await Promise.all(skins.map(skin=>play({join:true,skin})))
     assert.equal(new Set(clients.map(c=>c.id)).size,10)
     assert.match((await play({join:true})).error,/full/)
