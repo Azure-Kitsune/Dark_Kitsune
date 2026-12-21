@@ -23,5 +23,5 @@ Clear 10 levels before time runs out to finish one difficulty. Complete Easy, OK
 
 In both AI modes, one thief targets high-value fruit while the other cuts off the leading player. They accelerate each level. Impossible adds a 0.68-second pause after each theft to give players a chance to collect fruit between sprints.
 
-Impossible targets a 1% solo clear rate in simulation. Run `node simulate.cjs 2200 Impossible 92861` to reproduce the benchmark. It cycles through all 11 skins and uses one automated strategy that picks a direction every 150 milliseconds. The result measures simulated attempts, not the percentage of human players who can win.
+Impossible targets a 1% solo clear rate in simulation. Run `node simulate.cjs 2200 Impossible 92861` to run the benchmark. It cycles through all 12 skins and uses one automated strategy that picks a direction every 150 milliseconds. The result measures simulated attempts, not the percentage of human players who can win.
 Choose a background in the menu. Preview arena hides the menu so you can compare scenes. Each browser tab remembers its own selection. Shared-keyboard players share one background.

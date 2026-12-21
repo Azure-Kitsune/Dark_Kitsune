@@ -38,7 +38,8 @@ const race = {
     Panther:'+25% speed when moving diagonally',
     Tiger:'+15 points every fourth fruit',
     Rabbit:'+35% speed near the arena edges',
-    Panda:'+10 points per Common fruit'
+    Panda:'+10 points per Common fruit',
+    'VEX IQ Robot':'+20% speed moving up, down, left or right'
   },
   resetAbility(p){
     p.boost=0
@@ -54,6 +55,7 @@ const race = {
       case 'Mare': bonus=.15; break
       case 'Wolf': bonus=.03*(p.level-1); break
       case 'Panther': if(diagonal)bonus=.25; break
+      case 'VEX IQ Robot': if(!diagonal)bonus=.20; break
       case 'Rabbit': if(Math.abs(x)>=11||Math.abs(z)>=5)bonus=.35; break
     }
     return this.playerSpeed*(1+bonus)

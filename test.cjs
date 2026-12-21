@@ -87,7 +87,9 @@ assert.equal(race.speed(racer('Rabbit'),0,11,0,false),13.5)
 assert.equal(race.speed(racer('Rabbit'),0,0,0,false),10)
 assert.equal(race.speed(racer('Panther'),0,0,0,true),12.5)
 assert.equal(race.speed(racer('Panther'),0,0,0,false),10)
-console.log('All 11 skin abilities passed')
+assert.equal(race.speed(racer('VEX IQ Robot'),0,0,0,false),12)
+assert.equal(race.speed(racer('VEX IQ Robot'),0,0,0,true),10)
+console.log('All 12 skin abilities passed')
 assert.deepEqual(Object.values(race.durations).map(ms=>race.clock(ms)),['10:00','05:00','03:00','03:00','02:00'])
 assert.equal(race.durations.Impossible,120000)
 assert.equal(race.thieves('Impossible').length,2)
@@ -143,7 +145,7 @@ server.listen(0,'127.0.0.1',async()=>{
     return (await fetch(url+'/play',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(msg)})).json()
   }
   try{
-    const skins=['Azure Kitsune','Dark Kitsune','Kitsune','Fox','Mare','Wolf','Panther','Tiger','Rabbit','Panda']
+    const skins=['Azure Kitsune','Dark Kitsune','Kitsune','Fox','Mare','Wolf','Panther','Tiger','Rabbit','VEX IQ Robot']
     const clients=await Promise.all(skins.map(skin=>play({join:true,skin})))
     assert.equal(new Set(clients.map(c=>c.id)).size,10)
     assert.match((await play({join:true})).error,/full/)

@@ -298,7 +298,8 @@ const coats={
   Panther:['#292941','#595275','#171427'],
   Tiger:['#f59532','#fff2d4','#30202a'],
   Rabbit:['#efe6d9','#ffafbe','#ae887b'],
-  Panda:['#faf6ee','#f5eee0','#242639']
+  Panda:['#faf6ee','#f5eee0','#242639'],
+  'VEX IQ Robot':['#238de4','#e7edf4','#283343']
 }
 const skinDetails={
   Fox:'Orange coat and a white-tipped tail',
@@ -311,11 +312,76 @@ const skinDetails={
   Panther:'Midnight coat and green eyes',
   Tiger:'Orange coat with dark stripes',
   Rabbit:'Long ears and a hopping stride',
-  Panda:'Round ears, black paws and eye patches'
+  Panda:'Round ears, black paws and eye patches',
+  'VEX IQ Robot':'Four-wheel drive, blue beams and twin front sensors'
 }
 const rainbow=['ff354f','ff8529','ffe339','99ed35','12e495','25dfff','478aff','9e57ff','ff50cb']
 const oval=new T.SphereGeometry(.5,14,10)
+const axle=new T.CylinderGeometry(.5,.5,1,24)
+const tire=new T.TorusGeometry(.255,.093,10,32)
+const beamHoles=texture(512,64,ctx=>{
+  ctx.fillStyle='#ffffff'
+  ctx.fillRect(0,0,512,64)
+  for(let x=32;x<512;x+=64){
+    ctx.beginPath()
+    ctx.arc(x,32,16,0,Math.PI*2)
+    ctx.fillStyle='#242d43'
+    ctx.fill()
+    ctx.strokeStyle='#b2becd'
+    ctx.lineWidth=4
+    ctx.stroke()
+  }
+})
+const beamMaterial=new T.MeshLambertMaterial({map:beamHoles,color:0x319eff})
+function robot(parent){
+  const root=group(parent,0,0,0),wheels=[]
+  const [blue,white,steel]=coats['VEX IQ Robot']
+  mesh(root,box,steel,0,.44,0,1.03,.31,1.34)
+  mesh(root,box,white,0,.63,0,1.12,.13,1.33)
+  for(const s of [-1,1]){
+    const beam=group(root,s*.49,.76,0)
+    beam.rotation.y=Math.PI/2
+    mesh(beam,box,blue,0,0,0,1.64,.16,.19).material=beamMaterial
+    mesh(root,box,steel,s*.37,.9,-.21,.14,.31,.42)
+    for(const z of [-.48,.48]){
+      const wheel=group(root,s*.65,.35,z)
+      wheels.push(wheel)
+      mesh(wheel,tire,'#151c28',0,0,0,1,1,1.3).rotation.y=Math.PI/2
+      mesh(wheel,axle,white,0,0,0,.43,.21,.43).rotation.z=Math.PI/2
+      mesh(wheel,axle,blue,s*.11,0,0,.29,.045,.29).rotation.z=Math.PI/2
+      mesh(wheel,box,steel,s*.142,0,0,.04,.1,.1)
+      for(let j=0;j<3;j++)
+        mesh(wheel,box,white,s*.13,0,0,.022,.36,.032).rotation.x=j*Math.PI/3
+    }
+  }
+  // Controller, upward-facing display and buttons.
+  mesh(root,box,white,0,.96,-.22,.78,.32,.77)
+  mesh(root,box,steel,0,1.126,-.31,.62,.04,.42)
+  mesh(root,box,'46cdff',0,1.15,-.31,.52,.018,.32)
+  for(let i=-1;i<=1;i++)mesh(root,axle,i?steel:'#30bf78',i*.17,1.14,.01,.105,.05,.105)
+  const scanner=group(root,0,1,.58)
+  mesh(scanner,box,steel,0,0,0,.71,.39,.32)
+  for(const s of [-1,1]){
+    mesh(scanner,axle,white,s*.17,0,.17,.29,.09,.29).rotation.x=Math.PI/2
+    mesh(scanner,axle,'#182137',s*.17,0,.23,.22,.06,.22).rotation.x=Math.PI/2
+    mesh(scanner,oval,'57faff',s*.17,0,.26,.135,.135,.055)
+    mesh(root,box,'fff4bd',s*.37,.53,.7,.18,.085,.055)
+  }
+  const previous=new T.Vector3(),position=new T.Vector3()
+  let ready=false
+  return {root,robot:true,animate(t,moving){
+    root.getWorldPosition(position)
+    if(ready&&moving){
+      const spin=position.distanceTo(previous)/.35
+      for(const wheel of wheels)wheel.rotation.x+=spin
+    }
+    previous.copy(position)
+    ready=true
+    scanner.rotation.y=moving?0:.21*Math.sin(t*2)
+  }}
+}
 function animal(parent,kind){
+  if(kind==='VEX IQ Robot')return robot(parent)
   const kitsune=kind.endsWith('Kitsune')
   const glowing=kitsune&&kind!=='Kitsune'
   const [fur,light,dark]=kind==='Thief'?['#412149','#311933','#201326']:coats[kind]
@@ -411,11 +477,11 @@ function dress(p,skin){
 }
 function animatePlayer(p,t,moving){
   p.model.animate(t,moving)
-  p.body.position.y=moving?.085*Math.cos(t*16)**2:0
+  p.body.position.y=moving&&!p.model.robot?.085*Math.cos(t*16)**2:0
   const turn=p.heading-p.body.rotation.y
   const delta=Math.atan2(Math.sin(turn),Math.cos(turn))
   p.body.rotation.y+=delta*(1-Math.exp(-22*frameSeconds))
-  p.body.rotation.z=moving?-.1*Math.sin(delta):0
+  p.body.rotation.z=moving&&!p.model.robot?-.1*Math.sin(delta):0
 }
 function fox(id){
   const g=group(scene,0,0,0),body=group(g,0,0,0)
@@ -716,6 +782,7 @@ function coatGeometry(){
 let strands
 const furMaterials=new Map()
 function detailHero(model,kind){
+  if(model.robot)return
   const canine=kind==='Fox'||kind==='Wolf'||kind.endsWith('Kitsune')
   if(canine){
     model.head.scale.set(.76,.78,1.04)
@@ -926,7 +993,7 @@ function renderHighlight(now){
     model.root.rotation.z=T.MathUtils.lerp(from.lean||0,to.lean||0,k)
     const follow=Math.max(0,elapsed-2.7)
     model.animate(time+follow*.24,from.x!==to.x||from.z!==to.z)
-    if(actor===hero){
+    if(actor===hero&&!model.robot){
       model.head.rotation.x+=.27*Math.exp(-((elapsed-2.7)**2)/.07)
       // Plant the lowest paw on the field as the animal comes to rest.
       model.root.position.y=0
