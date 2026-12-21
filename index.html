@@ -56,10 +56,22 @@ footer small{display:block;letter-spacing:0;margin-top:2px}
 #difficulty button[aria-pressed=true]{color:#11192e;background:#ffac88;border-color:#ffc3a1}
 #timer:before{content:attr(data-level);font:600 12px Segoe UI,sans-serif;display:block;text-align:center}
 @media(max-width:640px){#difficulty{display:grid;grid-template-columns:1fr 1fr}}
+#choices{align-content:safe center;background:linear-gradient(#080e2199,#080e21c9)}
+#scenery{display:flex;justify-content:center;gap:8px;flex-wrap:wrap}
+#scenery button{border:2px solid #ffffff30;padding:6px 12px;background:#10182e;font-size:13px}
+#scenery button[aria-pressed=true]{border-color:#ffac88}
+#scenery button::before{content:"";display:block;height:26px;min-width:65px;margin-bottom:4px;border-radius:6px;background:radial-gradient(circle at 16% 45%,var(--leaf) 0 12%,transparent 13%),radial-gradient(circle at 84% 52%,var(--leaf) 0 10%,transparent 11%),linear-gradient(var(--sky) 55%,var(--field) 56%)}
+#preview{margin:10px auto 0;padding:5px 14px;font-size:12px}
+#choices.preview{background:none;align-content:end}
+#choices.preview>:not(#preview):not(#scenery){display:none}
+@media(max-width:540px){#scenery{display:grid;grid-template-columns:1fr 1fr}}
 </style>
 <body class="picking">
 <main id="choices">
 <h1>DARK<em>_KITSUNE</em></h1>
+<p>Choose background</p>
+<div id="scenery" role="group" aria-label="Background"></div>
+<button id="preview">Preview arena</button>
 <p>Choose difficulty</p>
 <div id="difficulty" role="group" aria-label="Difficulty">
 <button>Easy · 10 min</button>
@@ -90,6 +102,7 @@ footer small{display:block;letter-spacing:0;margin-top:2px}
 <script src="game.js"></script>
 <script src="lan.js"></script>
 </html>
+
 
 
 

@@ -72,6 +72,35 @@ for(const s of [-1,1]){
 mesh(scene,box,'#ef5354',0,2.25,-8.6,5,.22,.22)
 mesh(scene,box,'#ef5354',0,3,-8.6,5.8,.42,.55)
 mesh(scene,box,'#291f39',0,3.35,-8.6,6.4,.3,.8)
+// Only recolor scenery materials. Fruit and player colors stay consistent.
+const themes={
+  'Moonlit Grove':['0b142d','182749','293d67','212245','255255','30615c','23494f','356769','ff83ac','c74480','e55a91','ffca75'],
+  'Frost Lake':['102745','214365','376385','234161','477792','50829c','406780','86c7d4','e0fbff','76b5e2','abdff7','81ffff'],
+  'Ember Vale':['351426','612437','983c30','391e2a','6a3932','754335','562c32','b06936','ffca5a','f26431','ff9635','ff9345'],
+  'Jade Forest':['082a29','12423a','1d5847','12342c','25523a','316445','214a35','529469','abed70','308463','65c976','d5ff79']
+}
+const surfaces=['182749','293d67','#212245','#255255','#30615c','#23494f','#356769','#ff83ac','#c74480','#e55a91','ffca75']
+function setScenery(name){
+  const palette=themes[name]
+  renderer.setClearColor('#'+palette[0])
+  surfaces.forEach((key,i)=>mats[key].color.set('#'+palette[i+1]))
+  for(const button of $('#scenery').children)button.setAttribute('aria-pressed',button.textContent===name)
+  try{sessionStorage.setItem('kitsune-background',name)}catch{}
+}
+for(const [name,palette] of Object.entries(themes)){
+  const button=document.createElement('button')
+  button.textContent=name
+  button.style.cssText='--sky:#'+palette[0]+';--field:#'+palette[4]+';--leaf:#'+palette[8]
+  button.onclick=()=>setScenery(name)
+  $('#scenery').append(button)
+}
+let savedTheme
+try{savedTheme=sessionStorage.getItem('kitsune-background')}catch{}
+setScenery(Object.hasOwn(themes,savedTheme)?savedTheme:'Moonlit Grove')
+$('#preview').onclick=()=>{
+  const preview=$('#choices').classList.toggle('preview')
+  $('#preview').textContent=preview?'Back to menu':'Preview arena'
+}
 const names=['Ember','Frost'],colors=['ff9251','64e4ff']
 function fox(id){
   const g=group(scene,0,0,0),body=group(g,0,0,0),c='#'+colors[id]
@@ -293,6 +322,7 @@ function frame(now){
   requestAnimationFrame(frame)
 }
 frame(last)
+
 
 
 

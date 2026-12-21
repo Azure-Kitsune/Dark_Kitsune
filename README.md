@@ -18,3 +18,4 @@ Choose Easy (10 minutes), OK (5 minutes), Extreme (3 minutes), or Hacker (3 minu
 
 
 In Hacker, one thief targets high-value fruit while the other cuts off the leading player. They accelerate each level. Run node simulate.cjs 100 for a simulated solo benchmark. Results represent one automated strategy.
+Choose a background in the menu. Preview arena hides the menu so you can compare scenes. Each browser tab remembers its own selection. Shared-keyboard players share one background.
