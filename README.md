@@ -4,11 +4,21 @@ Open index.html directly for solo or two players sharing a keyboard.
 
 Tydzy is a glowing cyan fruit with two orbiting rings. Each opening fruit and respawn has a 1 in 100,000 chance (0.001%) to be Tydzy. Collect it to finish the current level instantly, including level 10. It does not restore HP.
 
+## Skin shop
+
+Earn Kitsune Tokens with Mythical (1), Legendary (2), God (3), Haker (6) and Tydzy (12) fruit. Select Skin shop on the character screen, choose a skin and confirm the purchase to equip it. The current browser stores separate balances and permanent unlocks for P1 and P2. Solo and LAN use P1. Clearing browser storage removes this progress.
+
 ## LAN race for 2–10 players
 
 1. On one Windows computer, run Host.cmd and keep its window open. The launcher uses installed Node.js or the local .runtime copy. Fresh clones need Node.js 22 or newer. Other systems can run node server.cjs.
 2. Open http://localhost:8080 on the host. Other players open the printed LAN address for the shared Wi-Fi or Ethernet network. Each browser tab takes one spot.
-3. Choose Multiplayer on each device. Wait until everyone joins, then click Start race. Anyone in the lobby can start the countdown.
+3. Choose Multiplayer on each device. The host opens the game using localhost on the server computer, presses F8, unlocks the controls and selects Start race.
+
+### Owner controls
+
+Double-click Admin.cmd under the Windows account running the server. Keep the code private. In a race or lobby on localhost, press F8 and paste it. Close hides the panel. Lock controls or reload to sign out. The code lives in %LOCALAPPDATA%\.dark-kitsune\owner.txt. Anyone sharing this Windows account can read it. To replace it, rename that file and run Admin.cmd again.
+
+Spawn fruit replaces a random-position fruit, Give me tokens credits P1, and Add seconds extends the clock. In LAN mode the host can also start a race, end it without declaring a winner, or disconnect a player. A kicked player can join again. Local saves remain editable on each computer.
 4. Follow the white arrow above your fox. Move with WASD or arrow keys. Clear level 10 first to win. After six seconds the lobby resets.
 5. Click Leave to free a spot. Disconnected players time out after 10 seconds. Closing the host window ends the room.
 
@@ -23,5 +33,5 @@ Clear 10 levels before time runs out to finish one difficulty. Complete Easy, OK
 
 In both AI modes, one thief targets high-value fruit while the other cuts off the leading player. They accelerate each level. Impossible adds a 0.68-second pause after each theft to give players a chance to collect fruit between sprints.
 
-Impossible targets a 1% solo clear rate in simulation. Run `node simulate.cjs 2200 Impossible 92861` to run the benchmark. It cycles through all 20 skins and uses one automated strategy that picks a direction every 150 milliseconds. The result measures simulated attempts, not the percentage of human players who can win.
+Impossible targets a 1% solo clear rate in simulation. Run `node simulate.cjs 2200 Impossible 92861` to run the benchmark. It cycles through all 25 skins and uses one automated strategy that picks a direction every 150 milliseconds. The result measures simulated attempts, not the percentage of human players who can win.
 Choose a background in the menu. Preview arena hides the menu so you can compare scenes. Each browser tab remembers its own selection. Shared-keyboard players share one background.

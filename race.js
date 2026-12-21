@@ -47,7 +47,29 @@ const race = {
     Computer:'+12 points for Rare and Epic fruit',
     AI:'+5% pickup range per level gained',
     Fruit:'+10 points every second fruit',
-    Fire:'+30% speed from halfway through each level'
+    Fire:'+30% speed from halfway through each level',
+    'Mint Fox':'+6 points per Common or Rare fruit',
+    'Storm Wolf':'+40% speed for 1 second after each fruit',
+    'Solar Kitsune':'+20% pickup range and +2 points per fruit',
+    'Royal Kitsune':'+15 points for Epic or higher scoring fruit',
+    'Mutated Kitsune':'Every 3rd fruit boosts speed and reach by 30% for 2s'
+  },
+  prices:{
+    'Mint Fox':15,'Storm Wolf':35,'Solar Kitsune':65,'Royal Kitsune':100,'Mutated Kitsune':500,
+    'alt:Fox':1,'alt:Rabbit':2,'alt:Panda':3,'alt:Wolf':5,'alt:Mare':6,'alt:Tiger':8,
+    'alt:Kitsune':10,'alt:Panther':12,'alt:Mint Fox':15,'alt:Cheetah':18,'alt:Glitch':20,
+    'alt:Azure Kitsune':25,'alt:Dark Kitsune':30,'alt:Storm Wolf':35,'alt:Rainbow Kitsune':50,
+    'alt:Solar Kitsune':65,'alt:Royal Kitsune':100,'alt:Mutated Kitsune':500
+  },
+  owns(wallet,skin){
+    return Object.hasOwn(this.prices,skin)?wallet.owned.includes(skin):Object.hasOwn(this.abilities,skin)
+  },
+  buy(wallet,skin){
+    const price=this.prices[skin]
+    if(!Object.hasOwn(this.prices,skin)||this.owns(wallet,skin)||wallet.coins<price)return false
+    wallet.coins-=price
+    wallet.owned.push(skin)
+    return true
   },
   resetAbility(p){
     p.boost=0
@@ -59,8 +81,10 @@ const race = {
     p.boost=Math.max(0,p.boost-dt)
     let bonus=0
     switch(p.skin){
+      case 'Mutated Kitsune':
       case 'Azure Kitsune': if(boosted)bonus=.3; break
       case 'Cheetah': if(boosted)bonus=.5; break
+      case 'Storm Wolf': if(boosted)bonus=.4; break
       case 'Mare': bonus=.15; break
       case 'Wolf': bonus=.03*(p.level-1); break
       case 'Fire': if(p.score>=25*p.level)bonus=.3; break
@@ -71,19 +95,33 @@ const race = {
     return this.playerSpeed*(1+bonus)
   },
   reach(p){
+    if(p.skin==='Mutated Kitsune'&&p.boost>0)return 1.12*1.3
+    if(p.skin==='Solar Kitsune')return 1.12*1.2
     if(p.skin==='AI')return 1.12*(1+.05*(p.level-1))
     return 1.12*(p.skin==='Kitsune'?1.35:1)
   },
   pickup(p,type,points){
     p.fruitCount++
+    if(points===null){
+      p.lastGain=500-p.score
+      p.level=10
+      p.score=500
+      p.lastFruit=type
+      return true
+    }
     let bonus=0
     switch(p.skin){
       case 'Fox': bonus=3; break
+      case 'Mint Fox': if(type<=1)bonus=6; break
+      case 'Storm Wolf': p.boost=1; break
+      case 'Solar Kitsune': bonus=2; break
+      case 'Royal Kitsune': if(type>=2&&points!==null)bonus=15; break
       case 'Human': if(type>0&&points!==null)bonus=5; break
       case 'Glitch': if(p.fruitCount%5===0)bonus=points??0; break
       case 'ChatGPT': if(p.lastFruit===type)bonus=8; break
       case 'Computer': if(type===1||type===2)bonus=12; break
       case 'Fruit': if(p.fruitCount%2===0)bonus=10; break
+      case 'Mutated Kitsune':
       case 'Cheetah': if(p.fruitCount%3===0)p.boost=2; break
       case 'Azure Kitsune': p.boost=2; break
       case 'Rainbow Kitsune': if(p.lastFruit!==null&&p.lastFruit!==type)bonus=6; break
@@ -92,7 +130,7 @@ const race = {
     }
     p.lastFruit=type
     const goal=p.level*50
-    p.lastGain=points===null?goal-p.score:points+bonus
+    p.lastGain=points+bonus
     p.score+=p.lastGain
     if(p.score<goal)return false
     if(p.level===10)return true
@@ -101,6 +139,11 @@ const race = {
     return false
   },
   durations: {Easy:600000, OK:300000, Extreme:180000, Hacker:180000, Impossible:120000},
+  afterTydzy(current,done){
+    const order=Object.keys(this.durations)
+    const index=order.indexOf(current)
+    return [...order.slice(index+1),...order.slice(0,index)].find(name=>!done.has(name))
+  },
   aiSpeed:{Hacker:1,Impossible:3},
   thieves(level){
     const multiplier=this.aiSpeed[level]

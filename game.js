@@ -307,8 +307,34 @@ const coats={
   Computer:['#ece1bc','#162a35','70ffad'],
   AI:['#6946de','6effff','eb86ff'],
   Fruit:['#f02e49','#85d837','#633021'],
-  Fire:['#fa3813','ff9426','fff091']
+  Fire:['#fa3813','ff9426','fff091'],
+  'Mint Fox':['#24c59a','#eaffd8','#184c53'],
+  'Storm Wolf':['#4650a7','#bbe6ff','#162042'],
+  'Solar Kitsune':['#f68024','#ffd66c','fff7bd'],
+  'Royal Kitsune':['#712bb2','#efe1ff','ffd653'],
+  'Mutated Kitsune':['#322047','#29be84','baff25']
 }
+const variants={
+  Fox:['Arctic Fox','#eafaff','#9adfff','#294774'],
+  Kitsune:['Sakura Kitsune','#ff98bd','#fff3eb','#81315c'],
+  'Azure Kitsune':['Aurora Kitsune','#164550','#50e6ab','bafffa'],
+  'Dark Kitsune':['Blood Moon Kitsune','#290f21','#b41b39','ff7733'],
+  'Rainbow Kitsune':['Pastel Prism Kitsune','#a794f7','#fff2fc','ffeca3'],
+  Mare:['Moon Unicorn','#eff6ff','#b9e8ff','#714fc7'],
+  Wolf:['Ember Wolf','#912b21','#ffb455','#341927'],
+  Panther:['Jade Panther','#127568','#81ffbc','#092941'],
+  Tiger:['White Tiger','#e2f5ff','#ffffff','#202744'],
+  Rabbit:['Cocoa Rabbit','#693828','#ffcd95','#331a22'],
+  Panda:['Red Panda','#c74d22','#fff1d4','#3a2127'],
+  Cheetah:['Silver Cheetah','#bbcce1','#ffffff','#1c2539'],
+  Glitch:['Matrix Fox','#07382e','65ff56','ffe561'],
+  'Mint Fox':['Berry Fox','#cc2867','#ffdcc8','#562353'],
+  'Storm Wolf':['Thunder Wolf','#383037','#ffce46','#191423'],
+  'Solar Kitsune':['Eclipse Kitsune','#222144','#985bd4','c1efff'],
+  'Royal Kitsune':['Imperial Kitsune','#991635','#ffe6ae','ffb431'],
+  'Mutated Kitsune':['Volcanic Kitsune','#421b24','#e44419','ffdb46']
+}
+const pastel=['ff9393','ffbf89','ffed90','b8ff91','89ffcc','91efff','98baff','d3a3ff','ffa6e2']
 const skinDetails={
   Fox:'Orange coat and a white-tipped tail',
   Kitsune:'Nine pink-tipped tails and red face markings',
@@ -329,7 +355,12 @@ const skinDetails={
   Computer:'A walking retro computer with a blinking green display',
   AI:'A floating violet core surrounded by orbiting lights',
   Fruit:'A red apple runner with a leafy crown',
-  Fire:'A little flame with a trail of rising sparks'
+  Fire:'A little flame with a trail of rising sparks',
+  'Mint Fox':'Green fox with a leafy crest',
+  'Storm Wolf':'Indigo wolf with lightning markings',
+  'Solar Kitsune':'Nine golden tails and a sun halo',
+  'Royal Kitsune':'Purple kitsune with a jeweled crown',
+  'Mutated Kitsune':'Dark violet fur, glowing green crystal spines and nine split tails'
 }
 const rainbow=['ff354f','ff8529','ffe339','99ed35','12e495','25dfff','478aff','9e57ff','ff50cb']
 const oval=new T.SphereGeometry(.5,14,10)
@@ -454,12 +485,13 @@ const spotMap=texture(512,256,ctx=>{
   }
 })
 const spottedCoat=new T.MeshLambertMaterial({color:coats.Cheetah[0],map:spotMap})
-function glitchFox(parent){
-  const [violet,pink,cyan]=coats.Glitch
+const silverCoat=new T.MeshLambertMaterial({color:variants.Cheetah[1],map:spotMap})
+function glitchFox(parent,alternate){
+  const [violet,pink,cyan]=alternate?variants.Glitch.slice(1):coats.Glitch
   const root=group(parent,0,0,0),head=group(root,0,1.04,.53)
   const legs=[],tails=[],pixels=[]
   mesh(root,box,violet,0,.65,-.12,.78,.62,1.32)
-  mesh(head,box,'#251d4c',0,0,0,1.05,.78,.84)
+  mesh(head,box,alternate?violet:'#251d4c',0,0,0,1.05,.78,.84)
   mesh(head,box,'#bfbafe',0,-.18,.47,.52,.26,.26)
   mesh(head,box,'#140d28',0,-.09,.61,.18,.12,.09)
   for(const s of [-1,1]){
@@ -609,25 +641,26 @@ function mascot(parent,kind){
   animate(0,false)
   return {root,robot:!walking,animate}
 }
-function animal(parent,kind){
+function animal(parent,kind,alternate=false){
+  alternate=alternate&&!!variants[kind]
   if(['Computer','AI','Fruit','Fire'].includes(kind))return mascot(parent,kind)
-  if(kind==='Glitch')return glitchFox(parent)
+  if(kind==='Glitch')return glitchFox(parent,alternate)
   if(kind==='ChatGPT')return chatBot(parent)
   if(kind==='Human')return runner(parent)
   if(kind==='VEX IQ Robot')return robot(parent)
   const kitsune=kind.endsWith('Kitsune')
   const glowing=kitsune&&kind!=='Kitsune'
-  const [fur,light,dark]=kind==='Thief'?['#412149','#311933','#201326']:coats[kind]
+  const [fur,light,dark]=kind==='Thief'?['#412149','#311933','#201326']:alternate?variants[kind].slice(1):coats[kind]
   const root=group(parent,0,0,0), legs=[],tails=[]
   const mare=kind==='Mare', bunny=kind==='Rabbit', panda=kind==='Panda'
   const cheetah=kind==='Cheetah'
   const cat=kind==='Tiger'||kind==='Panther'||cheetah
   const hip=mare?.91:cheetah?.79:.63, height=mare?1.55:cheetah?1.18:1.06
   const part=(color,x,y,z,w,h,d)=>mesh(root,oval,color,x,y,z,w,h,d)
-  const slim=cat||kind==='Wolf'||kind==='Fox'
+  const slim=cat||kind.endsWith('Wolf')||kind.endsWith('Fox')
   const body=part(fur,0,hip,-.1,panda?1.1:slim?.72:.88,slim?.72:.84,bunny?1.22:1.54)
   const rump=part(fur,0,hip+.035,-.49,bunny?.94:.81,.79,.8)
-  if(cheetah)body.material=rump.material=spottedCoat
+  if(cheetah)body.material=rump.material=alternate?silverCoat:spottedCoat
   part(light,0,hip,.42,.7,.73,.56)
   if(mare){
     part(fur,0,1.25,.47,.62,1.12,.64).rotation.x=.38
@@ -638,6 +671,38 @@ function animal(parent,kind){
   if(slim)head.scale.set(.84,.86,1.08)
   if(bunny)head.scale.setScalar(.89)
   const face=(color,x,y,z,w,h,d)=>mesh(head,oval,color,x,y,z,w,h,d)
+  if(alternate){
+    if(mare)mesh(head,gem,'ffe797',0,.55,.23,.18,.83,.18).rotation.x=.23
+    else if(kitsune)mesh(head,gem,dark,0,.27,.39,.15,.25,.09)
+    else {
+      face('#253356',0,-.32,-.06,.93,.23,.84)
+      mesh(head,gem,'ffd55e',0,-.44,.36,.19,.25,.12)
+    }
+  }
+  if(kind==='Mint Fox')for(const s of [-1,1])
+    face('#abff72',s*.1,.51,0,.16,.4,.2).rotation.z=-s*.64
+  if(kind==='Storm Wolf')for(const s of [-1,1]){
+    mesh(head,box,'7bfaff',s*.21,.19,.39,.065,.22,.055).rotation.z=-s*.58
+    mesh(head,box,'7bfaff',s*.2,.32,.28,.064,.21,.08).rotation.z=s*.5
+  }
+  if(kind==='Solar Kitsune'){
+    flat(head,ring,'ffed83',0,.91,0,.54)
+    for(let i=0;i<8;i++)mesh(head,gem,'ffab38',.54*Math.cos(i*Math.PI/4),.91,.54*Math.sin(i*Math.PI/4),.09,.2,.09)
+  }
+  if(kind==='Mutated Kitsune'){
+    for(const s of [-1,1]){
+      mesh(head,gem,dark,s*.23,.59,.15,.19,.72,.22).rotation.z=-s*.43
+      for(let i=0;i<4;i++){
+        const spike=mesh(root,gem,i%2?dark:'45ffac',s*.21,hip+.45,.19-i*.24,.16,.6-i*.06,.23)
+        spike.rotation.set(-.56,0,-s*.36)
+      }
+    }
+  }
+  if(kind==='Royal Kitsune'){
+    mesh(head,axle,'#ffc134',0,.49,0,.6,.18,.6)
+    for(let i=0;i<6;i++)mesh(head,cone,'#ffda52',.23*Math.cos(i*Math.PI/3),.68,.23*Math.sin(i*Math.PI/3),.21,.34,.21)
+    mesh(head,gem,'ff458e',0,.53,.31,.14,.19,.08)
+  }
   face(fur,0,0,0,mare?.64:1.02,.9,.89)
   const muzzle=mare?.86:slim&&!cat?.64:.46
   face(light,0,-.15,.38,cat?.58:.5,.38,muzzle)
@@ -671,7 +736,7 @@ function animal(parent,kind){
       const back=z<0, knee=group(leg,0,-hip*.5,back?.065:-.045)
       legs.push({leg,knee,phase:bunny?Math.sign(z):s*Math.sign(z),back})
       const thigh=mesh(leg,oval,panda?dark:fur,0,-hip*.22,0,mare?.24:back?.38:.31,hip*.84,back?.48:.33)
-      if(cheetah)thigh.material=spottedCoat
+      if(cheetah)thigh.material=alternate?silverCoat:spottedCoat
       mesh(knee,oval,mare||panda?dark:fur,0,-hip*.18,0,.19,hip*.54,.21)
       const paw=mesh(knee,oval,mare||panda?dark:light,0,.105-hip*.5,.055,.24,.21,bunny&&back?.5:.32)
       paw.name='paw'
@@ -688,11 +753,13 @@ function animal(parent,kind){
     const rise=mare?-.63:bunny?.48:count>1?.27+i%2*.49:.42
     const width=cat?.17:count>1?.34:.49
     const length=bunny||panda?.5:1.23
-    const hue=kind==='Rainbow Kitsune'?rainbow[i]:null
+    const hue=kind==='Rainbow Kitsune'?(alternate?pastel:rainbow)[i]:null
     mesh(tail,oval,hue?'#'+hue:mare?dark:fur,0,0,-length*.44,width,width,length)
     if(glowing)mesh(tail,oval,hue||light,0,0,-length*.78,width*.94,width*.94,.42)
     const tip=hue||(mare||cat||glowing?dark:light)
     if(cheetah)for(const z of [-.62,-.81,-.99])mesh(tail,oval,dark,0,0,z,.18,.18,.105)
+    if(kind==='Mutated Kitsune')for(const s of [-1,1])
+      mesh(tail,gem,i%2?'45ffac':dark,s*.095,0,-1.41,.13,.15,.54).rotation.y=-s*.44
     if(!bunny&&!panda)mesh(tail,oval,tip,0,0,-length*(glowing?1:.9),width*.8,width*.8,.43)
     tails.push({tail,rise,spread:tail.rotation.y})
   }
@@ -710,11 +777,12 @@ function animal(parent,kind){
     })
   }}
 }
-function dress(p,skin){
-  if(p.skin===skin)return
+function dress(p,skin,alternate=false){
+  if(p.skin===skin&&p.alternate===alternate)return
+  p.alternate=alternate
   p.skin=skin
   p.body.clear()
-  p.model=animal(p.body,skin)
+  p.model=animal(p.body,skin,alternate)
 }
 function animatePlayer(p,t,moving){
   p.model.animate(t,moving)
@@ -801,19 +869,96 @@ $('#modes').onclick=()=>location.hash=''
 colors.push('36e698','ff78cd','ffdc48','ba87ff','ffffff','ff4141','507afa','b0e647')
 const players=Array.from({length:lan?10:2},(_,id)=>fox(id))
 const outfits=[{skin:'Fox'},{skin:'Kitsune'}]
+const shopKey=(name,alt)=>alt?'alt:'+name:name
+function readWallet(id){
+  try{
+    const saved=JSON.parse(localStorage.getItem('kitsune-wallet-'+id))
+    if(saved&&Number.isSafeInteger(saved.coins)&&saved.coins>=0&&Array.isArray(saved.owned)){
+      // Earlier purchases included both looks.
+      if(!saved.separateLooks){
+        for(const skin of saved.owned.slice())if(Object.hasOwn(variants,skin))saved.owned.push(shopKey(skin,true))
+        saved.separateLooks=true
+      }
+      return saved
+    }
+  }catch{}
+  return {coins:0,owned:[],separateLooks:true}
+}
+const wallets=[readWallet(0),readWallet(1)]
+function tokenAmount(n,more=false){
+  return n.toLocaleString()+(more?' more':'')+' Kitsune Token'+(n===1?'':'s')
+}
+function showCoins(id){
+  for(const badge of document.querySelectorAll('[data-wallet="'+id+'"]')){
+    const n=wallets[id].coins
+    badge.textContent=tokenAmount(n)
+  }
+}
+wallets.forEach((_,id)=>showCoins(id))
+function saveWallet(id){
+  try{
+    localStorage.setItem('kitsune-wallet-'+id,JSON.stringify(wallets[id]))
+    return true
+  }catch{return false}
+}
+function earnCoins(id,amount){
+  if(!amount)return
+  wallets[id].coins+=amount
+  saveWallet(id)
+  showCoins(id)
+}
 for(const [id,outfit] of outfits.entries()){
   try{
     outfit.name=race.nickname(localStorage.getItem('kitsune-'+id+'-name'))
     const saved=localStorage.getItem('kitsune-'+id+'-skin')
-    if(Object.hasOwn(coats,saved))outfit.skin=saved
+    const alt=Object.hasOwn(variants,saved)&&localStorage.getItem('kitsune-'+id+'-alternate')==='true'
+    if(Object.hasOwn(coats,saved)&&race.owns(wallets[id],shopKey(saved,alt))){
+      outfit.skin=saved
+      outfit.alternate=alt
+    }
   }catch{}
   if(!lan&&outfit.name)names[id]=outfit.name
-  dress(players[id],outfit.skin)
+  dress(players[id],outfit.skin,outfit.alternate)
 }
 if(picking)setupSkinScreen()
 function setupSkinScreen(){
   const screen=$('#skins'), grid=$('#wardrobe'), tabs=document.querySelectorAll('#skinPlayers button')
-  let destination, current=0
+  let destination, current=0, variantView=false
+  const toggle=$('#variantToggle')
+  toggle.onclick=()=>selectPlayer(current,!variantView)
+  const label=(name,alt)=>alt?variants[name][0]:name
+  const shop=$('#shopToggle'),balance=$('#balance'),message=$('#shopMessage'),buy=$('#buySkin')
+  let pending=null
+  $('#rewardList').textContent='Kitsune Tokens per fruit · '+fruitRules.tiers.map((name,i)=>name+' '+fruitRules.coins[i]).join('  |  ')
+  function equip(name){
+    outfits[current].skin=name
+    outfits[current].alternate=variantView
+    dress(players[current],name,variantView)
+    try{
+      localStorage.setItem('kitsune-'+current+'-skin',name)
+      localStorage.setItem('kitsune-'+current+'-alternate',String(variantView))
+    }catch{}
+    selectPlayer(current)
+  }
+  buy.onclick=()=>{
+    const name=pending,wallet=wallets[current]
+    const key=shopKey(name,variantView)
+    if(!name||!race.buy(wallet,key))return
+    if(!saveWallet(current)){
+      wallet.coins+=race.prices[key]
+      wallet.owned.pop()
+      message.textContent='Could not save this purchase. Your Kitsune Tokens were returned.'
+      return
+    }
+    equip(name)
+    message.textContent=label(name,variantView)+' unlocked and equipped!'
+  }
+  shop.onclick=()=>{
+    const onlyShop=shop.getAttribute('aria-pressed')!=='true'
+    shop.setAttribute('aria-pressed',onlyShop)
+    shop.textContent=onlyShop?'All skins':'Skin shop'
+    selectPlayer(current,variantView)
+  }
   const fields=document.querySelectorAll('#nameFields input')
   fields.forEach((input,id)=>{
     input.value=outfits[id].name||''
@@ -823,16 +968,33 @@ function setupSkinScreen(){
       try{localStorage.setItem('kitsune-'+id+'-name',outfits[id].name)}catch{}
     }
   })
-  function selectPlayer(id){
+  function selectPlayer(id,alt=!!outfits[id].alternate){
+    variantView=alt
+    toggle.setAttribute('aria-pressed',alt)
+    if(alt&&!grid.querySelector('[data-alt="true"]'))buildGallery(true)
     current=id
+    pending=null
+    buy.hidden=true
+    message.textContent=''
+    balance.dataset.wallet=id
+    showCoins(id)
     screen.style.setProperty('--player','#'+colors[id])
     tabs.forEach((tab,i)=>{
-      tab.textContent='P'+(i+1)+' · '+outfits[i].skin
+      tab.textContent='P'+(i+1)+' · '+label(outfits[i].skin,outfits[i].alternate)
       tab.setAttribute('aria-pressed',i===id)
     })
-    for(const button of grid.children)button.setAttribute('aria-pressed',button.value===outfits[id].skin)
+    for(const button of grid.children){
+      const name=button.value,key=shopKey(name,button.dataset.alt==='true'),price=race.prices[key]
+      button.hidden=button.dataset.alt!==String(alt)||shop.getAttribute('aria-pressed')==='true'&&!price
+      button.setAttribute('aria-pressed',name===outfits[id].skin&&button.dataset.alt===String(!!outfits[id].alternate))
+      if(price){
+        const cost=button.querySelector('b'),owned=race.owns(wallets[id],key)
+        cost.classList.toggle('tokenPrice',!owned)
+        cost.textContent=owned?'✓ Owned':tokenAmount(price)
+      }
+    }
   }
-  function buildGallery(){
+  function buildGallery(alt=false){
     const stage=new T.Scene(), lens=new T.OrthographicCamera(-1.97,1.97,1.6,-1.6,.1,30)
     stage.background=new T.Color(0x10182e)
     const keyLight=new T.DirectionalLight(0xffebcd,2.28)
@@ -840,26 +1002,35 @@ function setupSkinScreen(){
     stage.add(new T.HemisphereLight(0xffeeff,0x968ccc,1.65),keyLight)
     const size=renderer.getDrawingBufferSize(new T.Vector2())
     renderer.setViewport(0,0,320/renderer.getPixelRatio(),260/renderer.getPixelRatio())
-    for(const name of Object.keys(coats)){
+    for(const name of Object.keys(alt?variants:coats)){
+      const title=label(name,alt)
       const button=document.createElement('button'),canvas=document.createElement('canvas')
       canvas.width=320
       canvas.height=260
       lens.position.set(5,name.endsWith('Kitsune')?8:3.2,6)
       lens.lookAt(0,.85,0)
-      const model=animal(stage,name)
+      const model=animal(stage,name,alt)
       renderer.render(stage,lens)
       canvas.getContext('2d').drawImage(renderer.domElement,0,size.y-260,320,260,0,0,320,260)
       stage.remove(model.root)
       button.value=name
+      button.dataset.alt=String(alt)
       const detail=document.createElement('span')
-      detail.textContent=race.abilities[name]
-      button.title=skinDetails[name]
-      button.append(canvas,name==='Kitsune'?'Nine-tail Kitsune':name,detail)
+      detail.textContent=(alt?name+' / ':'')+race.abilities[name]
+      button.title=alt?title+' / '+name:skinDetails[name]
+      button.append(canvas,alt?title:name==='Kitsune'?'Nine-tail Kitsune':name,detail)
+      const cost=document.createElement('b')
+      const key=shopKey(name,alt),price=race.prices[key]
+      if(!price)cost.textContent='Free'
+      button.append(cost)
       button.onclick=()=>{
-        outfits[current].skin=name
-        dress(players[current],name)
-        try{localStorage.setItem('kitsune-'+current+'-skin',name)}catch{}
-        selectPlayer(current)
+        const wallet=wallets[current]
+        if(race.owns(wallet,key))return equip(name)
+        const missing=price-wallet.coins
+        pending=name
+        message.textContent=missing>0?title+' · Need '+tokenAmount(missing,true):'Unlock this look'
+        buy.textContent='Buy '+title+' · '+tokenAmount(price)
+        buy.hidden=missing>0
       }
       grid.append(button)
     }
@@ -879,6 +1050,8 @@ function setupSkinScreen(){
     $('#skinMode').textContent+=' · '+run.health+' HP · No healing'
     if(race.aiSpeed[level])$('#skinMode').textContent+=' · −'+race.touchDamage+' HP per AI touch'
     $('#playSkin').textContent=target==='#multi'?'Join lobby →':'Start race →'
+    shop.setAttribute('aria-pressed','false')
+    shop.textContent='Skin shop'
     if(!grid.children.length)buildGallery()
     selectPlayer(0)
     $('#choices').hidden=true
@@ -923,7 +1096,26 @@ const {tiers,points,tints}=fruitRules
 const best=points.indexOf(Math.max(...points))
 $('#raceTip').innerHTML='Each skin has an automatic ability. Base speed is '+race.playerSpeed+' units per second.<br>'+
   'Look for <strong style="color:#'+tints[best]+'">'+tiers[best]+' fruit</strong> for '+points[best]+' points.'
-$('footer').innerHTML=tiers.map((name,i)=>'<span><i style="color:#'+tints[i]+'"></i>'+name+' · '+(points[i]??'Level up')+'<small>'+fruitRules.chances[i]+'% respawn</small></span>').join('')
+function fruitReward(i){
+  return tokenAmount(fruitRules.coins[i])
+}
+function showFruitGuide(level){
+  const guide=$('footer')
+  if(guide.dataset.difficulty===level)return
+  guide.dataset.difficulty=level
+  const odds=fruitRules.chances.slice()
+  if(level==='Impossible'){
+    odds[fruitRules.tydzy]=Number((fruitRules.spawnChance(level)*100).toFixed(3))
+    odds[0]=Number((fruitRules.chances[0]+fruitRules.chances[fruitRules.tydzy]-odds[fruitRules.tydzy]).toFixed(3))
+  }
+  guide.innerHTML=tiers.map((name,i)=>{
+    const effect=i===fruitRules.tydzy?'Skip round':points[i]+' pts'
+    return '<span><i style="color:#'+tints[i]+'"></i>'+name+
+      ' <b title="'+fruitReward(i)+'" aria-label="'+fruitReward(i)+'">'+fruitRules.coins[i]+'</b>'+
+      '<small>'+effect+' · '+odds[i]+'%</small></span>'
+  }).join('')
+}
+showFruitGuide(difficulty)
 const fruits=[]
 const apple=new T.LatheGeometry([[0,-.32],[.14,-.37],[.27,-.33],[.38,-.17],[.43,.05],[.41,.21],[.34,.32],[.21,.36],[.09,.31],[0,.24]].map(([r,y])=>new T.Vector2(r,y)),24)
 const pear=new T.LatheGeometry([[0,-.41],[.17,-.41],[.32,-.32],[.4,-.14],[.38,.02],[.24,.22],[.16,.42],[0,.46]].map(([r,y])=>new T.Vector2(r,y)),24)
@@ -1022,15 +1214,16 @@ function coatGeometry(){
 }
 let strands
 const furMaterials=new Map()
-function detailHero(model,kind){
+function detailHero(model,kind,alternate){
+  const palette=alternate&&variants[kind]?variants[kind].slice(1):coats[kind]
   if(!model.head||model.human)return
   const canine=kind==='Fox'||kind==='Wolf'||kind.endsWith('Kitsune')
   if(canine){
     model.head.scale.set(.76,.78,1.04)
     model.head.position.set(0,1.02,.73)
-    const neck=kind==='Wolf'?'#6d8198':coats[kind][0]
+    const neck=palette[0]
     mesh(model.root,oval,neck,0,.86,.45,.64,.62,.75).rotation.x=-.45
-    const muzzle=mesh(model.head,smoothEar,coats[kind][1],0,-.09,.41,.45,.53,.38)
+    const muzzle=mesh(model.head,smoothEar,palette[1],0,-.09,.41,.45,.53,.38)
     muzzle.rotation.x=Math.PI/2+.1
   }
   const pieces=[]
@@ -1116,6 +1309,116 @@ function replayLens(){
   },dispose(){target.dispose();material.dispose()}}
 }
 const clipUI=$('#highlight')
+let passage=null
+function difficultyGate(p,from,to){
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return
+  const world=new T.Scene(),lens=new T.PerspectiveCamera(41,1,.1,80)
+  world.background=new T.Color(0xffdfae)
+  world.fog=new T.Fog(0xffdfae,12,38)
+  const sun=new T.DirectionalLight(0xffe0b1,2.4)
+  sun.position.set(-6,8,4)
+  world.add(sun,new T.HemisphereLight(0xfff5ff,0x9690b5,1.6))
+  const accent=['#67359d','#14657c','#ab3453'][p.id%3]
+  const hinges=[]
+  for(let row=-9;row<15;row++){
+    const z=row*1.5-3
+    for(let col=-1;col<=1;col++)
+      mesh(world,box,(row+col)%2?'#8e8191':'#a3969c',col*2,-.22,z,1.99,.44,1.49)
+    mesh(world,box,accent,0,.012,z,2.95,.02,1.5)
+    for(const side of [-1,1]){
+      mesh(world,box,'#f8be70',side*1.37,.026,z,.07,.015,1.5)
+      mesh(world,box,'#605771',side*3,.08,z,.46,.48,1.48)
+      if(row%2===0)mesh(world,box,'#484459',side*3,.41,z,.52,1.08,.52)
+      if(row>=0)mesh(world,cone,'#696487',side*(7+row),0,-7-row,9,12+row%4*5,12)
+      else mesh(world,cone,'#66758a',side*(7-row),0,7-row,9,10-row%4*4,12)
+    }
+  }
+  function doorway(at,banner,wood){
+    const gate=group(world,0,0,at)
+    for(const side of [-1,1]){
+      const hinge=group(gate,side*2,0,0)
+      hinges.push({hinge,side,at})
+      for(let i=0;i<5;i++)mesh(hinge,box,wood[i%2],-side*(i+.5)*.4,2,0,.39,4,.2)
+      for(const face of [-1,1]){
+        for(const y of [.44,3.56])mesh(hinge,box,'#33273a',-side,y,face*.12,2,.23,.1)
+        mesh(hinge,gem,'ffca61',-side*1.7,1.8,face*.18,.28,.5,.24)
+        mesh(gate,box,'#e3a659',side*2.03,2,face*.59,.17,4,.23)
+      }
+      for(let i=0;i<9;i++){
+        mesh(gate,box,i%2?'#474563':'#545574',side*3.48,i*.66+.33,0,2.94,.65,2)
+      }
+      mesh(gate,box,banner,side*3.48,3.6,1.04,1.36,4,.09)
+      mesh(gate,gem,'ffce73',side*3.48,3.5,1.13,.8,1.6,.2)
+      mesh(gate,cone,banner,side*3.48,8,0,4.7,4.4,4.7)
+      const torch=new T.PointLight(0xff9e42,3,4)
+      torch.position.set(side*2.45,2,1.7)
+      gate.add(torch)
+      mesh(gate,gem,'ffe08e',side*2.45,2,1.4,.34,.85,.34)
+    }
+    mesh(gate,box,'#474563',0,4.65,0,4.2,1.3,1.4)
+    mesh(gate,box,'#e3a659',0,4,.72,4.25,.18,.2)
+    mesh(gate,gem,'ffdc85',0,4.4,.86,.8,1,.32)
+    mesh(gate,box,'#e3a659',0,.03,0,4,.035,.28)
+  }
+  doorway(-3,accent,['#603530','#80432e'])
+  doorway(3,'#166779',['#12405a','#22647a'])
+  // A torchlit hall connects the two thresholds.
+  mesh(world,box,'#35334b',0,4.5,0,6,.5,6)
+  for(const side of [-1,1]){
+    for(let i=0;i<7;i++)mesh(world,box,i%2?'#474563':'#545574',side*2.8,.33+i*.66,0,.44,.65,4)
+    for(const z of [-1.55,0,1.55]){
+      mesh(world,box,'#39374f',side*2.5,2.1,z,.34,4.2,.32)
+      mesh(world,gem,'ffcf72',side*2.27,2.35,z,.22,.65,.22)
+    }
+  }
+  const runner=group(world,0,0,-9)
+  contact(runner,2.3,1.9)
+  const model=animal(runner,p.skin,p.alternate)
+  passage={world,lens,runner,model,hinges,start:performance.now()}
+  document.body.classList.add('replaying')
+  clipUI.querySelector('small').textContent=from.toUpperCase()+' CLEARED'
+  clipUI.querySelector('strong').textContent='Entering '+to
+  clipUI.querySelector('output').textContent=names[p.id]+' · '+(p.alternate?variants[p.skin][0]:p.skin)
+  clipUI.querySelector('progress').value=0
+  clipUI.hidden=false
+}
+function closePassage(){
+  if(!passage)return
+  passage=null
+  clipUI.hidden=true
+  document.body.classList.remove('replaying')
+}
+function drawPassage(now){
+  const {world,lens,runner,model,hinges,start}=passage
+  const t=Math.max(0,(now-start)/1000),u=Math.min(1,t/(lan?2.85:4.5))
+  if(u===1){closePassage();return}
+  const z=-9+18*u
+  for(const {hinge,side,at} of hinges){
+    const open=T.MathUtils.smoothstep(z,at-4.9,at-1.75)
+    hinge.rotation.y=-side*open*1.55
+  }
+  runner.position.z=z
+  model.animate(t,true)
+  if(!model.robot)model.root.position.y=.085*Math.cos(t*16)**2
+  lens.aspect=innerWidth/innerHeight
+  lens.updateProjectionMatrix()
+  const scale=Math.max(1,.88/lens.aspect)
+  if(z<.35){
+    // Stay behind the runner until the entire character is inside the hall.
+    const follow=T.MathUtils.smoothstep(z,-8,-2)
+    lens.position.set(1.5-1.35*follow,2.9-.75*follow,z-5.6*scale)
+    lens.lookAt(0,1.05,z+1.15)
+  }else{
+    // Watch the second doors finish opening from outside the exit.
+    const exit=T.MathUtils.smoothstep(z,3.7,9)
+    const angle=.14+1.04*exit
+    const radius=(7.4-2.45*exit)*scale
+    lens.position.set(Math.sin(angle)*radius,2.55-.65*exit,z+Math.cos(angle)*radius)
+    lens.lookAt(0,1.42-.49*exit,z)
+  }
+  clipUI.querySelector('progress').value=u
+  renderer.render(world,lens)
+}
 const highlights=new Map()
 let historyFrames=[],playback=null,raceTime=0
 function clearHighlights(){
@@ -1124,7 +1427,7 @@ function clearHighlights(){
   raceTime=0
 }
 function pose(p){
-  return {x:p.x,z:p.z,angle:p.body.rotation.y,y:p.body.position.y,lean:p.body.rotation.z,visible:p.g.visible,skin:p.skin}
+  return {x:p.x,z:p.z,angle:p.body.rotation.y,y:p.body.position.y,lean:p.body.rotation.z,visible:p.g.visible,skin:p.skin,alternate:p.alternate}
 }
 function sampleRace(dt){
   raceTime+=dt
@@ -1134,10 +1437,10 @@ function sampleRace(dt){
 }
 function saveHighlight(p,item,level,gain,end=pose(p)){
   const previous=highlights.get(p.id)
-  if(previous&&(!item||gain<previous.gain))return
+  if(previous&&(!item||(item.type!==fruitRules.tydzy&&gain<previous.gain)))return
   const frames=historyFrames.filter(frame=>frame.bots.length===bots.length).map(frame=>({...frame,actor:frame.actors[p.id]}))
   frames.push({time:raceTime,actor:end,actors:players.map(pose),bots:bots.map(b=>({...b})),fruit:fruits.slice()})
-  highlights.set(p.id,{frames,skin:p.skin,name:names[p.id],id:p.id,item,level,gain})
+  highlights.set(p.id,{frames,skin:p.skin,alternate:p.alternate,name:names[p.id],id:p.id,item,level,gain})
 }
 function playHighlights(racers,after){
   if(playback)return
@@ -1158,13 +1461,13 @@ function playHighlights(racers,after){
 function startHighlight(bestClip,after){
   const {name,skin,id,item,level,frames}=bestClip
   const stage=group(scene,0,0,0)
-  function actor(kind){
+  function actor(kind,alternate){
     const pivot=group(stage,0,0,0)
     contact(pivot,2.2,1.8)
-    return {pivot,model:animal(pivot,kind)}
+    return {pivot,model:animal(pivot,kind,alternate)}
   }
-  const hero=actor(skin)
-  detailHero(hero.model,skin)
+  const hero=actor(skin,bestClip.alternate)
+  detailHero(hero.model,skin,bestClip.alternate)
   if(ground.material.map===terrain.grass){
     turf??=grassBlades()
     replayGrass.color.copy(ground.material.color).multiplyScalar(1.4)
@@ -1173,7 +1476,7 @@ function startHighlight(bestClip,after){
   const rivals=players.map((p,index)=>{
     if(index===id)return null
     const sample=frames.find(f=>f.actors[index].visible)
-    return sample?actor(sample.actors[index].skin):null
+    return sample?actor(sample.actors[index].skin,sample.actors[index].alternate):null
   })
   const enemies=frames.at(-1).bots.map(()=>actor('Thief'))
   function replayFruit(source){
@@ -1219,6 +1522,7 @@ function startHighlight(bestClip,after){
   $('#skipHighlight').focus()
 }
 function stopHighlight(){
+  if(passage)return closePassage()
   if(!playback)return
   const {stage,after,lens,fog}=playback
   lens?.dispose()
@@ -1282,7 +1586,7 @@ function renderHighlight(now){
     m.position.y-=4.905*impact*impact
     m.scale.setScalar(.058*(1-impact/.8))
   }
-  if(fruit&&!fruit.visible)clipUI.querySelector('output').textContent=item.type===fruitRules.tydzy?'Tydzy · Level cleared!':tiers[item.type]+' fruit · +'+gain+' points'
+  if(fruit&&!fruit.visible)clipUI.querySelector('output').textContent=tiers[item.type]+' · '+fruitReward(item.type)+' · '+(item.type===fruitRules.tydzy?'Difficulty cleared!':'+'+gain+' points')
   clipUI.querySelector('progress').value=progress
   const focus=hero.pivot.position
   const end=frames.at(-1).actor
@@ -1375,7 +1679,14 @@ function reset(){
     if(!p.card.querySelector('.rounds')){
       const count=document.createElement('div')
       count.className='rounds'
-      p.card.append(count)
+      const badge=document.createElement('b')
+      badge.className='coinBadge'
+      badge.dataset.wallet=p.id
+      const stats=document.createElement('div')
+      stats.className='raceStats'
+      stats.append(count,badge)
+      p.card.append(stats)
+      showCoins(p.id)
     }
     p.card.querySelector('strong').textContent='P'+(p.id+1)+' · '+names[p.id]
     p.g.position.set(active.length===1?0:p.id?6:-6,0,0)
@@ -1390,11 +1701,11 @@ function reset(){
     update(p)
   }
   while(fruits.length)scene.remove(fruits.pop().g)
-  fruitRules.seed(22,spawn)
+  fruitRules.seed(22,spawn,Math.random,difficulty)
   $('#hint').textContent=(active.length===1?'Move with WASD or arrows':names[0]+' uses WASD · '+names[1]+' uses arrows')+' · Clear 10 levels to finish '+difficulty
 }
 let nextDifficulty
-function menu(winner,loss){
+function menu(winner,loss,tydzy=false){
   won=!!(winner||loss)
   if(started)remaining=Math.max(0,endsAt-performance.now())
   keys.clear()
@@ -1402,6 +1713,7 @@ function menu(winner,loss){
   dialog.dataset.end=String(won)
   if(winner)finishRound(runs[winner.id],difficulty)
   nextDifficulty=winner?nextRound(runs[winner.id]):loss?'Easy':difficulty
+  if(tydzy)nextDifficulty=race.afterTydzy(difficulty,runs[winner.id].done)
   const complete=winner&&!nextDifficulty
   const title=complete?'You win!':difficulty+' ✓ Done'
   $('dialog h2').textContent=winner?(active.length===1?title:names[winner.id]+' · '+(complete?'Wins!':title)):loss?'Good luck next time!':'Paused'
@@ -1415,7 +1727,15 @@ function menu(winner,loss){
   }))
   $('#restart').textContent=!won?'Restart':winner&&!complete?'Next → '+nextDifficulty:'Start again · Easy'
   $('#resume').hidden=won
-  if(won)playHighlights(active,()=>dialog.showModal())
+  if(winner&&nextDifficulty){
+    try{
+      sessionStorage.setItem('kitsune-gate-'+mode,JSON.stringify({id:winner.id,from:difficulty,to:nextDifficulty}))
+    }catch{}
+  }
+  if(won)playHighlights(active,()=>{
+    if(tydzy&&nextDifficulty)location.hash=mode+'/'+nextDifficulty
+    else dialog.showModal()
+  })
   else dialog.showModal()
 }
 $('#restart').onclick=()=>{
@@ -1432,8 +1752,13 @@ function resumeRace(){
   if(started)endsAt=performance.now()+remaining
   dialog.close()
 }
-onblur=()=>{keys.clear();if(started&&!dialog.open&&!playback)menu()}
+onblur=()=>{keys.clear();if(!passage&&started&&!dialog.open&&!playback)menu()}
 onkeydown=e=>{
+  if(passage&&(e.code==='Escape'||e.code==='Space')){
+    e.preventDefault()
+    closePassage()
+    return
+  }
   if(playback){
     if(e.code==='Escape'||e.code==='Space'){e.preventDefault();stopHighlight()}
     return
@@ -1447,16 +1772,17 @@ onkeyup=e=>keys.delete(e.code)
 function replaceFruit(item){
   scene.remove(item.g)
   fruits.splice(fruits.indexOf(item),1)
-  spawn(fruitRules.roll())
+  spawn(fruitRules.roll(Math.random(),difficulty))
 }
 function collect(p,item){
+  earnCoins(p.id,fruitRules.coins[item.type])
   const level=p.level
   const finished=race.pickup(p,item.type,points[item.type])
   saveHighlight(p,item,level,p.lastGain)
   replaceFruit(item)
   if(finished){
     won=true
-    menu(p)
+    menu(p,null,item.type===fruitRules.tydzy)
   }
   update(p)
 }
@@ -1511,13 +1837,26 @@ function step(dt,t){
   }
 }
 if(!lan)reset()
+if(!lan&&!picking){
+  // Consume the transition once, even if the player chose a different round.
+  const key='kitsune-gate-'+mode
+  let gate
+  try{
+    gate=JSON.parse(sessionStorage.getItem(key))
+    sessionStorage.removeItem(key)
+  }catch{}
+  if(gate?.to===difficulty&&runs[gate.id]?.done.has(gate.from)){
+    difficultyGate(active[gate.id],gate.from,difficulty)
+  }
+}
 let last=performance.now(),frameSeconds=0
 function frame(now){
   frameSeconds=Math.min(.05,(now-last)/1000)
   if(playback)renderHighlight(now)
+  else if(passage)drawPassage(now)
   else if(lan)window.drawRoom?.(now)
   else if(picking)for(const p of players)animatePlayer(p,now/1000,false)
-  else if(!picking&&!dialog.open){
+  else if(!picking&&!dialog.open&&!passage){
     if(started){
       remaining=endsAt-now
       showTimer(remaining)
@@ -1529,10 +1868,119 @@ function frame(now){
   }
   last=now
   water.material.map.offset.x=now*.000003
-  if(!playback)renderer.render(scene,camera)
+  if(!playback&&!passage)renderer.render(scene,camera)
   requestAnimationFrame(frame)
 }
 frame(last)
+
+if(!picking&&['localhost','127.0.0.1','[::1]'].includes(location.hostname)){
+  const panel=$('#ownerPanel'),login=$('#ownerLogin'),actions=$('#ownerActions')
+  const status=$('#ownerStatus'),input=login.querySelector('input'),target=$('#ownerTarget')
+  const commandLine=$('#ownerCommand input')
+  let code=''
+  $('#roomActions').hidden=!lan
+  tiers.forEach((name,i)=>$('#ownerFruit').add(new Option(name,i)))
+  function lock(){
+    code=input.value=''
+    login.hidden=false
+    actions.hidden=true
+    status.textContent=''
+  }
+  function close(){
+    panel.hidden=true
+    input.value=''
+    keys.clear()
+  }
+  window.openOwnerPanel=()=>{
+    if(playback||passage||dialog.open)return
+    if(!panel.hidden)return close()
+    keys.clear()
+    panel.hidden=false
+    status.textContent=''
+    if(code)commandLine.focus()
+    else input.focus()
+  }
+  $('#ownerClose').onclick=close
+  $('#ownerLock').onclick=lock
+  addEventListener('keydown',e=>{
+    if(e.code==='F8'){
+      e.preventDefault()
+      if(!e.repeat)window.openOwnerPanel()
+    }else if(panel.hidden)return
+    else if(e.code==='Escape')close()
+    e.stopImmediatePropagation()
+  },true)
+  async function request(command,value,secret=code){
+    const response=await fetch('/admin',{method:'POST',
+      headers:{'Content-Type':'application/json','X-Kitsune-Owner':secret},
+      body:JSON.stringify({command,value,difficulty,key:window.roomKey?.()})})
+    if(response.status===403)lock()
+    const result=await response.json()
+    if(!result.ok)throw Error(result.error||'Command failed')
+  }
+  login.onsubmit=async e=>{
+    e.preventDefault()
+    const secret=input.value.trim()
+    input.value=''
+    try{
+      await request('unlock',null,secret)
+      code=secret
+      login.hidden=true
+      actions.hidden=false
+      commandLine.focus()
+      status.textContent='Unlocked for this page.'
+    }catch(err){status.textContent=err.message}
+  }
+  $('#ownerCommand').onsubmit=e=>{
+    e.preventDefault()
+    const match=/^\/(moretime|morekitsunetokens)(?:\s+(\d+))?$/i.exec(commandLine.value.trim())
+    if(!match){
+      status.textContent='Try /moretime 60 or /morekitsunetokens 100.'
+      return
+    }
+    const time=match[1].toLowerCase()==='moretime'
+    const button=actions.querySelector(time?'[data-action="time"]':'[data-action="tokens"]')
+    const field=button.previousElementSibling
+    const amount=Number(match[2]??field.defaultValue)
+    if(amount<1||amount>Number(field.max)){
+      status.textContent='Enter a whole number from 1 to '+field.max+'.'
+      return
+    }
+    if(button.disabled)return
+    field.value=amount
+    button.click()
+    commandLine.value=''
+  }
+  actions.onclick=async e=>{
+    const button=e.target,command=button.dataset.action
+    if(!command)return
+    const field=button.previousElementSibling
+    const value=Number(field?.value)
+    if(command==='kick'&&!target.value)return
+    if(field?.tagName==='INPUT'&&(!field.reportValidity()||!value))return
+    if(command==='kick'&&!confirm('Remove '+target.selectedOptions[0].textContent+' from this room?'))return
+    if(command==='end'&&!confirm('End this round for everyone and return to the lobby?'))return
+    button.disabled=true
+    try{
+      await request(lan?command:'unlock',value)
+      if(!lan){
+        if(command==='tokens')earnCoins(0,value)
+        if(command==='fruit'){
+          const old=fruits.shift()
+          scene.remove(old.g)
+          spawn(value)
+        }
+        if(command==='time'){
+          if(started)endsAt+=value*1000
+          remaining+=value*1000
+          showTimer(remaining)
+        }
+      }
+      status.textContent=command==='tokens'?'+'+tokenAmount(value):command==='time'?'+'+value+' seconds':button.textContent+' ✓'
+    }catch(err){status.textContent=err.message}
+    finally{button.disabled=false}
+  }
+}
 
 
 

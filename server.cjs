@@ -1,5 +1,7 @@
 ﻿const race=require('./race.js')
 const fruitRules=require('./fruits.js')
+const authorized=require('./admin-key.cjs')
+const kicked=new Set()
 const http=require('node:http')
 const fs=require('node:fs')
 const os=require('node:os')
@@ -12,6 +14,17 @@ let difficulty='Easy'
 let bots=[]
 let endsAt=0,finalTime=0
 let phase='waiting',winner=null,deadline=0,serial=0
+let autoNext
+function countdown(level){
+  difficulty=level
+  if(level==='Impossible'){
+    fruit.length=0
+    fruitRules.seed(32,spawn,Math.random,level)
+  }
+  bots=race.thieves(level)
+  phase='countdown'
+  deadline=Date.now()+3000
+}
 const rand=(a,b)=>a+Math.random()*(b-a)
 function spawn(type){
   const f={type,id:++serial}
@@ -28,9 +41,10 @@ function place(p){
   race.resetAbility(p)
   Object.assign(p,{x:5*(p.id%5-2),z:p.id<5?-3:3,level:1,score:0,angle:0,moving:false,dx:0,dz:0})
 }
-function reset(){
+function reset(keepProgress=false){
+  autoNext=undefined
   for(const p of room.values()){
-    if(!p.health||winner===null||p.completed.size===Object.keys(race.durations).length){
+    if(!p.health||(!keepProgress&&winner===null)||p.completed.size===Object.keys(race.durations).length){
       p.health=race.maxHealth
       p.completed.clear()
     }
@@ -51,7 +65,11 @@ function tick(){
     if(phase!=='waiting')reset()
     return
   }
-  if(phase==='finished'&&now>=deadline)reset()
+  if(phase==='finished'&&now>=deadline){
+    const next=autoNext
+    reset()
+    if(next&&room.size>=2)countdown(next)
+  }
   if(phase==='countdown'&&now>=deadline){
     endsAt=deadline+race.durations[difficulty]
     phase='playing'
@@ -76,14 +94,16 @@ function tick(){
     const i=fruit.findIndex(f=>Math.hypot(f.x-p.x,f.z-p.z)<race.reach(p))
     if(i<0)continue
     const item=fruit.splice(i,1)[0],type=item.type
+    p.coinsEarned+=fruitRules.coins[type]
     const level=p.level
     const finished=race.pickup(p,type,fruitRules.points[type])
-    if(p.lastGain>=(p.highlight?.gain||0)){
+    if(type===fruitRules.tydzy||p.lastGain>=(p.highlight?.gain||0)){
       p.highlight={item,level,gain:p.lastGain,x:p.x,z:p.z,angle:p.angle}
     }
-    spawn(fruitRules.roll())
+    spawn(fruitRules.roll(Math.random(),difficulty))
     if(finished){
       p.completed.add(difficulty)
+      if(type===fruitRules.tydzy)autoNext=race.afterTydzy(difficulty,p.completed)
       finalTime=endsAt-now
       winner=p.id
       phase='finished'
@@ -93,7 +113,7 @@ function tick(){
   }
   race.hunt(bots,fruit,.025,room.values(),item=>{
     fruit.splice(fruit.indexOf(item),1)
-    spawn(fruitRules.roll())
+    spawn(fruitRules.roll(Math.random(),difficulty))
   })
   if(bots.length){
     let alive=0
@@ -121,7 +141,7 @@ const server=http.createServer((req,res)=>{
     res.setHeader('Content-Type','application/json')
     res.end(JSON.stringify(data))
   }
-  if(path!=='/play'||req.method!=='POST'||req.headers['content-type']!=='application/json'){
+  if(!['/play','/admin'].includes(path)||req.method!=='POST'||req.headers['content-type']!=='application/json'){
     res.writeHead(404)
     return res.end()
   }
@@ -131,13 +151,47 @@ const server=http.createServer((req,res)=>{
     let msg
     try{msg=JSON.parse(body)}catch{return send({error:'Bad request'})}
     let key=msg?.key
+    if(path==='/admin'){
+      if(!authorized(req)){
+        res.statusCode=403
+        return send({error:'Use the host computer and your private Admin.cmd code.'})
+      }
+      const {command,value}=msg||{}
+      if(command==='unlock')return send({ok:true})
+      const owner=room.get(key)
+      if(!owner)return send({error:'Join the room first.'})
+      if(command==='start'){
+        if(phase!=='waiting'||room.size<2)return send({error:'Wait for two players in the lobby.'})
+        countdown(race.difficulty(msg.difficulty))
+      }else if(command==='end'){
+        if(!['playing','countdown'].includes(phase))return send({error:'No active race.'})
+        reset(true)
+      }else if(command==='kick'){
+        const target=[...room.entries()].find(([,player])=>player.id===value)
+        if(!target||target[1]===owner)return send({error:'Choose another player.'})
+        const victim=target[0]
+        room.delete(victim)
+        kicked.add(victim)
+        setTimeout(()=>kicked.delete(victim),60000).unref()
+      }else if(command==='tokens'&&Number.isInteger(value)&&value>=1&&value<=10000){
+        owner.coinsEarned+=value
+      }else if(command==='time'&&Number.isInteger(value)&&value>=1&&value<=600&&phase==='playing'){
+        endsAt+=value*1000
+      }else if(command==='fruit'&&Number.isInteger(value)&&fruitRules.tiers[value]&&phase==='playing'){
+        fruit.shift()
+        spawn(value)
+      }else return send({error:'Check the command and make sure the race is running.'})
+      return send({ok:true})
+    }
+    if(kicked.has(key))return send({removed:true})
     if(msg?.join){
       if(room.size>=10)return send({error:'Room full · 10 players'})
       key=randomUUID()
       const used=new Set([...room.values()].map(p=>p.id))
       let id=0
       while(used.has(id))id++
-      const p={id,name:race.nickname(msg.name)||race.defaultNames[id],skin:skins.has(msg.skin)?msg.skin:'Fox'}
+      const p={id,name:race.nickname(msg.name)||race.defaultNames[id],alternate:msg.alternate===true,skin:skins.has(msg.skin)?msg.skin:'Fox'}
+      p.coinsEarned=0
       p.health=race.runHealth(msg.health)
       p.completed=new Set(Object.keys(race.durations).filter(level=>Array.isArray(msg.completed)&&msg.completed.includes(level)))
       place(p)
@@ -149,15 +203,9 @@ const server=http.createServer((req,res)=>{
     p.seen=Date.now()
     p.dx=Math.sign(Number(msg.dx)||0)
     p.dz=Math.sign(Number(msg.dz)||0)
-    if(msg.start&&phase==='waiting'&&room.size>=2){
-      difficulty=race.difficulty(msg.difficulty)
-      bots=race.thieves(difficulty)
-      phase='countdown'
-      deadline=Date.now()+3000
-    }
-    const players=[...room.values()].map(({id,name,x,z,level,score,angle,moving,skin,health})=>({id,name,x,z,level,score,angle,moving,skin,health}))
+    const players=[...room.values()].map(({id,name,x,z,level,score,angle,moving,skin,alternate,health})=>({id,name,x,z,level,score,angle,moving,skin,alternate,health}))
     const remaining=phase==='playing'?Math.max(0,endsAt-Date.now()):phase==='finished'?finalTime:race.durations[difficulty]
-    send({key,id:p.id,highlight:p.highlight,bots,phase,winner,difficulty,remaining,seconds:Math.ceil((deadline-Date.now())/1000),players,fruit})
+    send({key,id:p.id,coinsEarned:p.coinsEarned,highlight:p.highlight,bots,phase,winner,difficulty,autoNext,remaining,seconds:Math.ceil((deadline-Date.now())/1000),players,fruit})
   })
 })
 server.on('listening',()=>{

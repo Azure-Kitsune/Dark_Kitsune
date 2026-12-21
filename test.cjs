@@ -1,4 +1,11 @@
-﻿const server=require('./server.cjs')
+const fs=require('node:fs')
+const path=require('node:path')
+const profile=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'kitsune-test-'))
+process.env.LOCALAPPDATA=profile
+process.on('exit',()=>fs.rmSync(profile,{recursive:true,force:true}))
+require('node:child_process').execFileSync(process.execPath,[path.join(__dirname,'admin-key.cjs')])
+const ownerCode=fs.readFileSync(path.join(profile,'.dark-kitsune','owner.txt'),'utf8')
+const server=require('./server.cjs')
 const assert=require('node:assert/strict')
 const race=require('./race.js')
 const fruits=require('./fruits.js')
@@ -6,7 +13,14 @@ assert.equal(fruits.tydzyChance,.00001)
 const distribution=fruits.tiers.map(()=>0)
 for(let i=0;i<100000;i++)distribution[fruits.roll((i+.5)/100000)]++
 assert.deepEqual(distribution,[44999,25000,14000,9000,4000,2000,1000,1])
+const impossibleRolls=fruits.tiers.map(()=>0)
+for(let i=0;i<100000;i++)impossibleRolls[fruits.roll((i+.5)/100000,'Impossible')]++
+assert.deepEqual(impossibleRolls,[44100,25000,14000,9000,4000,2000,1000,900])
+for(const difficulty of ['Easy','OK','Extreme','Hacker'])assert.equal(fruits.spawnChance(difficulty),.00001)
 for(const size of [22,32]){
+  const opening=[]
+  fruits.seed(size,type=>opening.push(type),()=>opening.length===0 ? 0.00899 : 0.009,'Impossible')
+  assert.equal(opening.filter(type=>type===fruits.tydzy).length,1)
   const slots=[]
   fruits.seed(size,type=>slots.push(type),()=>slots.length===3?0:.5)
   assert.equal(slots.length,size)
@@ -16,15 +30,20 @@ for(const skin of Object.keys(race.abilities)){
   const player={skin,health:210,level:1}
   race.resetAbility(player)
   for(let level=1;level<=10;level++){
+    player.level=level
     player.score=level*5
     const cleared=race.pickup(player,fruits.tydzy,fruits.points[fruits.tydzy])
-    assert.equal(cleared,level===10)
-    assert.equal(player.level,Math.min(10,level+1))
-    assert.equal(player.score,level===10?500:0)
+    assert.equal(cleared,true)
+    assert.equal(player.level,10)
+    assert.equal(player.score,500)
     assert.equal(player.health,210)
   }
 }
-console.log('Tydzy odds and instant level clears passed for every skin')
+assert.equal(race.afterTydzy('Easy',new Set(['Easy'])),'OK')
+assert.equal(race.afterTydzy('OK',new Set(['OK'])),'Extreme')
+assert.equal(race.afterTydzy('Easy',new Set(['Easy','OK'])),'Extreme')
+assert.equal(race.afterTydzy('Impossible',new Set(Object.keys(race.durations))),undefined)
+console.log('Tydzy odds and difficulty clears passed for every skin')
 const target={x:0,z:0,level:10,score:50,id:1}
 const attackers=[{x:0,z:0},{x:3,z:0}]
 race.resetHealth(target)
@@ -111,7 +130,34 @@ race.pickup(fire,0,5)
 assert.equal(race.speed(fire,0,0,0,false),13)
 race.pickup(fire,4,50)
 assert.equal(race.speed(fire,0,0,0,false),10)
-console.log('All 20 skin abilities passed')
+assert.equal(scoreFor('Mint Fox',[0,1,2]),42)
+assert.equal(scoreFor('Royal Kitsune',[1,2,3]),75)
+assert.equal(scoreFor('Solar Kitsune',[0,1]),19)
+assert.equal(race.reach(racer('Solar Kitsune')),1.12*1.2)
+const storm=racer('Storm Wolf')
+race.pickup(storm,0,5)
+assert.equal(race.speed(storm,1,0,0,false),14)
+assert.equal(race.speed(storm,0,0,0,false),10)
+assert.deepEqual(fruits.coins,[0,0,0,1,2,3,6,12])
+assert.equal(Object.keys(race.abilities).filter(s=>race.owns({owned:[]},s)).length,20)
+assert.equal(Object.keys(race.prices).length,23)
+for(const [skin,price] of Object.entries(race.prices)){
+  const wallet={coins:price-1,owned:[]}
+  assert.ok(!race.owns(wallet,skin)&&race.owns(wallet,'Human')&&race.owns(wallet,'VEX IQ Robot'))
+  assert.equal(race.buy(wallet,skin),false)
+  wallet.coins+=price+1
+  assert.ok(race.buy(wallet,skin)&&race.owns(wallet,skin))
+  assert.equal(race.buy(wallet,skin),false)
+  assert.equal(wallet.coins,price)
+}
+assert.equal(race.prices['Mutated Kitsune'],500)
+const mutant=racer('Mutated Kitsune')
+for(let i=0;i<3;i++)race.pickup(mutant,0,5)
+assert.equal(race.reach(mutant),1.12*1.3)
+assert.equal(race.speed(mutant,2,0,0,false),13)
+assert.equal(race.reach(mutant),1.12)
+assert.equal(race.speed(mutant,0,0,0,false),10)
+console.log('All 25 skin abilities, coin rewards and purchases passed')
 assert.deepEqual(Object.values(race.durations).map(ms=>race.clock(ms)),['10:00','05:00','03:00','03:00','02:00'])
 assert.equal(race.durations.Impossible,120000)
 assert.equal(race.thieves('Impossible').length,2)
@@ -163,17 +209,26 @@ race.durations.Hacker=1500
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms))
 server.listen(0,'127.0.0.1',async()=>{
   const url='http://127.0.0.1:'+server.address().port
+  async function admin(key,command,value,difficulty,code=ownerCode){
+    const response=await fetch(url+'/admin',{method:'POST',headers:{'Content-Type':'application/json','X-Kitsune-Owner':code},body:JSON.stringify({key,command,value,difficulty})})
+    return response.json()
+  }
   async function play(msg){
     return (await fetch(url+'/play',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(msg)})).json()
   }
   try{
-    const skins=['Computer','AI','Fruit','Fire','Glitch','ChatGPT','Panther','Tiger','Cheetah','VEX IQ Robot']
-    const clients=await Promise.all(skins.map(skin=>play({join:true,skin})))
+    const skins=['Computer','AI','Fruit','Fire','Glitch','Wolf','Kitsune','Solar Kitsune','Royal Kitsune','Mutated Kitsune']
+    const clients=await Promise.all(skins.map(skin=>play({join:true,skin,alternate:skin==='Glitch'})))
     assert.equal(new Set(clients.map(c=>c.id)).size,10)
     assert.match((await play({join:true})).error,/full/)
-    const first=await play({key:clients[0].key,start:true,difficulty:'Hacker'})
+    const owner=clients[0].key
+    assert.equal((await play({key:owner,start:true})).phase,'waiting')
+    assert.ok((await admin(owner,'start',null,'Easy','')).error)
+    assert.ok((await admin(owner,'start',null,'Hacker')).ok)
+    const first=await play({key:owner})
     assert.equal(first.phase,'countdown')
     assert.equal(first.players.length,10)
+    assert.deepEqual(first.players.filter(p=>p.alternate).map(p=>p.skin),['Glitch'])
     clients.forEach((client,i)=>assert.equal(first.players.find(p=>p.id===client.id).skin,skins[i]))
     assert.equal(first.bots.length,2)
     assert.ok(first.players.every(p=>p.health===500))
@@ -210,13 +265,25 @@ server.listen(0,'127.0.0.1',async()=>{
     await wait(100)
     const host=await play({join:true})
     const guest=await play({join:true})
-    await play({key:host.key,start:true,difficulty:'Impossible'})
+    await admin(host.key,'start',null,'Impossible')
     const impossible=await play({key:guest.key})
     assert.equal(impossible.difficulty,'Impossible')
     assert.equal(impossible.remaining,120000)
     assert.deepEqual(impossible.bots.map(b=>b.multiplier),[3,3])
     assert.ok(impossible.players.every(p=>p.health===500))
     console.log('Impossible LAN settings passed')
+    await wait(3100)
+    assert.ok((await admin(host.key,'tokens',100)).ok)
+    assert.ok((await admin(host.key,'time',60)).ok)
+    assert.ok((await admin(host.key,'fruit',fruits.tydzy)).ok)
+    const changed=await play({key:host.key})
+    assert.ok(changed.coinsEarned>=100&&changed.remaining>120000)
+    assert.ok(changed.fruit.some(f=>f.type===fruits.tydzy))
+    assert.ok((await admin(host.key,'end')).ok)
+    assert.equal((await play({key:guest.key})).phase,'waiting')
+    assert.ok((await admin(host.key,'kick',guest.id)).ok)
+    assert.ok((await play({key:guest.key})).removed)
+    console.log('Owner controls passed')
   }finally{server.close()}
 })
 

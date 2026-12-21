@@ -2,21 +2,23 @@
   const hud=$('#hud'),hint=$('#hint')
   hud.className='room'
   hud.innerHTML=`<details open>
-    <summary>Leaderboard <span id="myRank"></span><span class="rounds"></span><div class="health" hidden></div></summary>
+    <summary>Leaderboard <span id="myRank"></span><div class="raceStats"><span class="rounds"></span><span class="coinBadge" data-wallet="0"></span></div><div class="health" hidden></div></summary>
     <table aria-label="Live multiplayer standings">
       <thead><tr><th>Rank</th><th>Player</th><th>Level</th><th>Points / Goal</th><th id="hpColumn" hidden>HP</th></tr></thead>
       <tbody></tbody>
     </table>
   </details>`
+  showCoins(0)
   const board=hud.querySelector('details'),body=hud.querySelector('tbody')
-  let previousPhase,defeated=false
+  let previousPhase,defeated=false,clearedDifficulty
   const run=runs[0]
   let resetRun=false
-  $('nav').innerHTML='<span id="count"></span><button id="start">Start race</button><button id="exit">Leave</button>'
+  $('nav').innerHTML='<span id="count"></span><button id="start">Host controls</button><button id="exit">Leave</button>'
   const start=$('#start')
-  start.disabled=true
-  let key,begin=false,leaving=false
-  start.onclick=()=>{begin=true;start.blur()}
+  let key,leaving=false
+  window.roomKey=()=>key
+  let credited=0
+  start.onclick=()=>window.openOwnerPanel?.()
   $('#exit').onclick=()=>location.hash=''
   for(const p of players)p.g.visible=false
   const marker=mesh(scene,cone,'ffffff',0,3,0,.62,.65,.62)
@@ -27,21 +29,38 @@
   onpageshow=e=>{if(e.persisted)location.reload()}
   const held=(a,b)=>Number(keys.has('Key'+a)||keys.has('Arrow'+b))
   function display(s){
+    showFruitGuide(s.difficulty)
+    if(s.coinsEarned>credited){
+      earnCoins(0,s.coinsEarned-credited)
+      credited=s.coinsEarned
+    }
     const phaseChanged=previousPhase!==s.phase
-    if(phaseChanged&&s.phase==='waiting'){
+    if(phaseChanged&&(s.phase==='waiting'||(s.phase==='countdown'&&previousPhase==='finished'))){
       stopHighlight()
+      closePassage()
       clearHighlights()
+      if(s.phase==='countdown'){
+        hint.textContent=''
+        raceNotice('')
+        if(resetRun){run.clear();resetRun=false}
+      }
     }
     for(const p of s.players)names[p.id]=p.name||race.defaultNames[p.id]
+    const target=$('#ownerTarget')
+    const choices=s.players.filter(p=>p.id!==s.id).map(p=>[p.id,names[p.id]])
+    const roster=JSON.stringify(choices)
+    if(target.dataset.roster!==roster){
+      target.dataset.roster=roster
+      target.replaceChildren(new Option('Choose player',''),...choices.map(([id,name])=>new Option('P'+(id+1)+' · '+name,id)))
+    }
     bots=s.bots
     const count=s.players.length
     $('#count').textContent=count+' / 10'
-    start.disabled=count<2
-    start.hidden=s.phase!=='waiting'
+    start.hidden=!window.openOwnerPanel
     if(s.phase==='waiting')showTimer(race.durations[difficulty])
     else showTimer(s.remaining,s.difficulty)
     const result=s.winner===null?(s.remaining===0?'Time’s up!':'Everyone is out!'):names[s.winner]+' cleared '+s.difficulty+'!'
-    const status={waiting:count<2?'Waiting for another player':'Start to use your difficulty for everyone',countdown:'Race starts in '+s.seconds,playing:'WASD or arrows · Clear level 10 to win',finished:result+' Next lobby in '+s.seconds}
+    const status={waiting:count<2?'Waiting for another player':'Waiting for the host to start',countdown:'Race starts in '+s.seconds,playing:'WASD or arrows · Clear level 10 to win',finished:result+' Next lobby in '+s.seconds}
     if(bots.length)status.playing=stolenText(bots)
     const me=s.players.find(p=>p.id===s.id)
     if(s.phase==='waiting'&&resetRun){
@@ -68,7 +87,7 @@
         }
       }
       const title=s.winner===s.id?(nextRound(run)?s.difficulty+' ✓ Done':'You win! All five difficulties cleared!'):result+' Good luck next time!'
-      raceNotice(title+'\n'+roundCount(me))
+      raceNotice(title+'\n'+roundCount(me)+(s.autoNext?' · Tydzy → '+s.autoNext:''))
     }else if(defeated){
       raceNotice('Good luck next time!\n'+roundCount(me)+' · Spectating until the next race')
     }else if(previousPhase!==s.phase)raceNotice('')
@@ -108,7 +127,7 @@
     }
     for(const p of players){
       p.target=s.players.find(o=>o.id===p.id)
-      if(p.target)dress(p,p.target.skin||'Fox')
+      if(p.target)dress(p,p.target.skin||'Fox',p.target.alternate===true)
       if(p.target&&!p.g.visible)p.g.position.set(p.target.x,0,p.target.z)
       p.g.visible=!!p.target?.health
     }
@@ -119,7 +138,17 @@
       saveHighlight(players[s.id],fruit,level,gain,{x,z,angle})
     }
     if(!me.health&&!highlights.has(s.id))saveHighlight(players[s.id],null,me.level,0)
-    if(phaseChanged&&s.phase==='finished')playHighlights([players[s.id]],()=>{})
+    if(phaseChanged&&s.phase==='finished'){
+      clearedDifficulty=s.winner===s.id?{from:s.difficulty,to:s.autoNext||nextRound(run)}:null
+      playHighlights([players[s.id]],()=>{})
+    }
+    if(phaseChanged&&s.phase==='countdown'){
+      if(clearedDifficulty&&s.difficulty===clearedDifficulty.to){
+        difficultyGate(players[s.id],clearedDifficulty.from,s.difficulty)
+      }
+      clearedDifficulty=null
+    }
+    if(s.phase==='playing')closePassage()
     for(const item of [...fruits])if(!s.fruit.some(f=>f.id===item.id)){
       scene.remove(item.g)
       fruits.splice(fruits.indexOf(item),1)
@@ -145,15 +174,20 @@
     if(leaving)return
     try{
       const progress=key?{}:{health:run.health,completed:[...run.done]}
-      const response=await post({key,join:!key,...progress,...outfits[0],start:begin,difficulty,dx:held('D','Right')-held('A','Left'),dz:held('S','Down')-held('W','Up')})
+      const response=await post({key,join:!key,...progress,...outfits[0],dx:held('D','Right')-held('A','Left'),dz:held('S','Down')-held('W','Up')})
       const s=await response.json()
+      if(s.removed){
+        leaving=true
+        hint.textContent='The host removed you from this room. Choose Leave to return.'
+        return
+      }
       if(s.error){
         hint.textContent=s.error+' · Retrying…'
         key=null
         return setTimeout(poll,2000)
       }
+      if(key!==s.key)credited=0
       key=s.key
-      begin=false
       display(s)
     }catch(err){
       hint.textContent='Connection lost · Retrying…'
