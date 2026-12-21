@@ -1,6 +1,59 @@
 ﻿'use strict'
 const race = {
   playerSpeed:10,
+  abilities:{
+    Fox:'+3 points per fruit',
+    Kitsune:'Collect fruit from 35% farther away',
+    'Azure Kitsune':'+30% speed for 2 seconds after each fruit',
+    'Dark Kitsune':'Keep up to 40 extra points when leveling up',
+    'Rainbow Kitsune':'+6 points when you switch fruit colors',
+    Mare:'+15% speed all the time',
+    Wolf:'+3% speed per level gained',
+    Panther:'+25% speed when moving diagonally',
+    Tiger:'+15 points every fourth fruit',
+    Rabbit:'+35% speed near the arena edges',
+    Panda:'+10 points per Common fruit'
+  },
+  resetAbility(p){
+    p.boost=0
+    p.lastFruit=null
+    p.fruitCount=0
+  },
+  speed(p,dt,x,z,diagonal){
+    const boosted=p.boost>0
+    p.boost=Math.max(0,p.boost-dt)
+    let bonus=0
+    switch(p.skin){
+      case 'Azure Kitsune': if(boosted)bonus=.3; break
+      case 'Mare': bonus=.15; break
+      case 'Wolf': bonus=.03*(p.level-1); break
+      case 'Panther': if(diagonal)bonus=.25; break
+      case 'Rabbit': if(Math.abs(x)>=11||Math.abs(z)>=5)bonus=.35; break
+    }
+    return this.playerSpeed*(1+bonus)
+  },
+  reach(p){
+    return 1.12*(p.skin==='Kitsune'?1.35:1)
+  },
+  pickup(p,type,points){
+    p.fruitCount++
+    let bonus=0
+    switch(p.skin){
+      case 'Fox': bonus=3; break
+      case 'Azure Kitsune': p.boost=2; break
+      case 'Rainbow Kitsune': if(p.lastFruit!==null&&p.lastFruit!==type)bonus=6; break
+      case 'Tiger': if(p.fruitCount%4===0)bonus=15; break
+      case 'Panda': if(type===0)bonus=10; break
+    }
+    p.lastFruit=type
+    p.score+=points+bonus
+    const goal=p.level*50
+    if(p.score<goal)return false
+    if(p.level===10)return true
+    p.level++
+    p.score=p.skin==='Dark Kitsune'?Math.min(40,p.score-goal):0
+    return false
+  },
   durations: {Easy:600000, OK:300000, Extreme:180000, Hacker:180000},
   thieves(level){
     if(level!=='Hacker')return []

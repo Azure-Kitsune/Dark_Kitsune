@@ -72,12 +72,19 @@ footer small{display:block;letter-spacing:0;margin-top:2px}
 @media(max-width:740px){header h1{display:none}nav{gap:4px}nav button{padding:9px 6px}}
 #choices #music{margin:8px auto 0;color:#6be5fc;padding:6px 12px}
 nav #music{max-width:25vw;padding:9px 4px;color:#6be5fc}
-#wardrobe{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:10px}
-#wardrobe section{display:grid;grid-template-columns:96px auto;align-items:center;padding:6px 12px;background:#10182eee;border:1px solid #ffffff30;border-radius:14px}
-#wardrobe canvas{position:static;z-index:auto;width:96px;height:84px;grid-row:1/3}
-#wardrobe label{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px}
-#wardrobe select{padding:5px;width:132px;border-radius:8px}
-#wardrobe small{letter-spacing:1px}
+#skins{position:fixed;inset:0;overflow:auto;background:radial-gradient(ellipse at top,#24264efa,#080e21f5);text-align:center;padding:3vh 3vw;box-sizing:border-box}
+#skins h1{font-size:clamp(26px,4vw,48px);margin:8px auto 16px}
+#wardrobe{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin:16px auto;max-width:1020px}
+#wardrobe button{min-width:0;padding:4px 3px 10px;background:#10182e;font-size:clamp(11px,1.3vw,14px)}
+#wardrobe canvas{position:static;z-index:auto;display:block;width:100%;max-width:166px;margin:auto;border-radius:12px}
+#wardrobe button:hover{border-color:white}
+#wardrobe button span{display:block;margin:6px 5px 0;color:#bfcce5;font:400 12px/1.35 'Segoe UI',sans-serif;min-height:2.7em}
+#skins [aria-pressed=true]{border-color:var(--player);box-shadow:inset 0 0 0 1px var(--player);color:var(--player)}
+#raceTip{margin:12px auto;color:#d6dfee;font-size:13px;line-height:1.6}
+#skinActions{position:sticky;bottom:0;display:flex;justify-content:center;gap:12px;padding:10px;background:#080e21ec;width:fit-content;margin:auto;border-radius:20px}
+#playSkin{background:#ffac88;color:#10182e}
+@media(max-width:860px){#wardrobe{grid-template-columns:repeat(4,1fr)}}
+@media(max-width:540px){#wardrobe{grid-template-columns:repeat(3,1fr);gap:6px}#skins button{padding:9px 6px}}
 #choices{justify-items:center;grid-template-columns:minmax(0,1fr)}
 #scenery{max-width:100%}
 </style>
@@ -87,7 +94,6 @@ nav #music{max-width:25vw;padding:9px 4px;color:#6be5fc}
 <p>Choose background</p>
 <div id="scenery" role="group" aria-label="Background"></div>
 <button id="preview">Preview arena</button>
-<div id="wardrobe"></div>
 <p>Choose difficulty</p>
 <div id="difficulty" role="group" aria-label="Difficulty">
 <button>Easy · 10 min</button>
@@ -95,7 +101,7 @@ nav #music{max-width:25vw;padding:9px 4px;color:#6be5fc}
 <button>Extreme · 3 min</button>
 <button>Hacker · 3 min + AI</button>
 </div>
-<p>Choose your mode</p>
+<p>Choose a mode, then your skin</p>
 <div class="modes">
 <a href="#solo" style="--accent:#ff9865"><small>01 / ONE PLAYER</small><b>Solo</b><span>WASD or arrow keys</span></a>
 <a href="#duo" style="--accent:#6be5fc"><small>02 / SHARED KEYBOARD</small><b>Two Players</b><span>WASD vs. arrow keys</span></a>
@@ -103,6 +109,14 @@ nav #music{max-width:25vw;padding:9px 4px;color:#6be5fc}
 </div>
 <div id="hostHelp" role="status"></div>
 </main>
+<div id="skins" hidden>
+<small id="skinMode"></small>
+<h1>CHOOSE YOUR <em>SKIN</em></h1>
+<div id="raceTip"></div>
+<div id="skinPlayers" role="group" aria-label="Choose player"><button></button> <button></button></div>
+<div id="wardrobe" role="group" aria-label="Skins"></div>
+<div id="skinActions"><button id="skinBack">← Back</button><button id="playSkin">Start race →</button></div>
+</div>
 <header><h1>DARK<em>_KITSUNE</em></h1><time id="timer" role="timer">10:00</time><nav><button id="modes">Modes</button><button id="pause">Ⅱ Pause</button></nav></header>
 <section id="hud">
 <div class="card"><div class="row"><strong>P1 · Ember</strong><kbd>W A S D</kbd><span></span></div><div class="track"><div></div></div></div>

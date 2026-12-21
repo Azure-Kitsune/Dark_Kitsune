@@ -7,7 +7,7 @@ const {randomUUID}=require('node:crypto')
 const files=new Map(['index.html','game.js','race.js','fruits.js','three.min.js','lan.js','music.js'].map(name=>['/'+name,fs.readFileSync(__dirname+'/'+name)]))
 files.set('/index.html',files.get('/index.html').toString().replace('<script src="game.js">','<script>window.kitsuneRoom=true</script><script src="game.js">'))
 const room=new Map(), fruit=[]
-const skins=new Set(['Fox','Kitsune','Mare','Wolf','Panther','Tiger','Rabbit','Panda'])
+const skins=new Set(Object.keys(race.abilities))
 let difficulty='Easy'
 let bots=[]
 let endsAt=0,finalTime=0
@@ -23,6 +23,7 @@ function spawn(type){
   fruit.push(f)
 }
 function place(p){
+  race.resetAbility(p)
   Object.assign(p,{x:5*(p.id%5-2),z:p.id<5?-3:3,level:1,score:0,angle:0,moving:false,dx:0,dz:0})
 }
 function reset(){
@@ -57,25 +58,23 @@ function tick(){
   for(const p of room.values()){
     const len=Math.hypot(p.dx,p.dz)
     p.moving=len>0&&now-p.seen<350
+    const speed=race.speed(p,.025,p.x,p.z,p.dx&&p.dz)
     if(p.moving){
       p.angle=Math.atan2(p.dx,p.dz)
-      p.x=Math.max(-13.8,Math.min(13.8,p.x+.025*race.playerSpeed*p.dx/len))
-      p.z=Math.max(-7.5,Math.min(7.5,p.z+.025*race.playerSpeed*p.dz/len))
+      p.x=Math.max(-13.8,Math.min(13.8,p.x+.025*speed*p.dx/len))
+      p.z=Math.max(-7.5,Math.min(7.5,p.z+.025*speed*p.dz/len))
     }
-    const i=fruit.findIndex(f=>Math.hypot(f.x-p.x,f.z-p.z)<1.12)
+    const i=fruit.findIndex(f=>Math.hypot(f.x-p.x,f.z-p.z)<race.reach(p))
     if(i<0)continue
-    p.score+=fruitRules.points[fruit.splice(i,1)[0].type]
+    const type=fruit.splice(i,1)[0].type
+    const finished=race.pickup(p,type,fruitRules.points[type])
     spawn(fruitRules.roll())
-    if(p.score>=p.level*50){
-      if(p.level===10){
-        finalTime=endsAt-now
-        winner=p.id
-        phase='finished'
-        deadline=now+6000
-        return
-      }
-      p.score=0
-      p.level++
+    if(finished){
+      finalTime=endsAt-now
+      winner=p.id
+      phase='finished'
+      deadline=now+6000
+      return
     }
   }
   race.hunt(bots,fruit,.025,room.values(),item=>{

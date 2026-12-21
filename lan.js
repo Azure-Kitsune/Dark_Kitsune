@@ -49,12 +49,12 @@
   }
   window.drawRoom=now=>{
     drawThieves(bots,now/1000)
-    for(const item of fruits)item.f.position.y=.68+.1*Math.sin(now*.003+item.g.position.x)
+    for(const item of fruits)animateFruit(item,now/1000)
     for(const p of players)if(p.target){
       const o=p.target,pos=p.g.position,k=1-Math.exp(-(now-last)/42)
       pos.x+=(o.x-pos.x)*k
       pos.z+=(o.z-pos.z)*k
-      p.body.rotation.y=o.angle
+      p.heading=o.angle
       animatePlayer(p,now/1000,o.moving)
     }
     if(marker.owner)marker.position.copy(marker.owner.g.position).y=2.8+.13*Math.sin(now*.005)
