@@ -32,6 +32,21 @@ i{display:inline-block;width:11px;height:11px;background:currentColor;border-rad
 dialog{text-align:center;padding:30px;max-width:90vw}
 dialog::backdrop{background:#040720aa}
 #resume{background:#ff916d;color:#151425}
+.rounds{display:block;color:#cadbf6;margin-top:5px;font-size:12px}
+dialog{box-sizing:border-box;background:#0c1429e8;box-shadow:0 16px 64px #03071980;border-radius:24px}
+dialog::backdrop{background:#04072066}
+dialog h2{font-size:clamp(22px,4vw,36px);margin:4px 0 10px}
+dialog p{color:#ccd8f1}
+#roundResult{white-space:pre-line;font-size:18px;line-height:1.6;color:#86e9ff;margin-bottom:18px}
+#roundResult:empty{display:none}
+#roundResult section{margin:10px auto;max-width:380px}
+#roundResult .checks{display:flex;gap:5px;justify-content:center;flex-wrap:wrap;margin:7px 0}
+.checks span{background:#202d47;color:#bac7df;border-radius:8px;font-size:13px;padding:5px 9px}
+.checks .done,#difficulty .done{color:#8cf1bc;background:#103c36}
+#difficulty .done{display:block;margin-top:4px;border-radius:6px;font-size:12px}
+#runTip{color:#bed0eb;margin:9px auto 0;font-size:13px}
+dialog[data-end=true] #restart{background:#ffac88;color:#11192e}
+#raceNotice{position:fixed;left:50%;bottom:16%;transform:translateX(-50%);background:#0c1429e8;border:1px solid #ffffff36;border-radius:16px;padding:12px 18px;white-space:pre-line;text-align:center;max-width:85vw;width:max-content;color:#ffcbac;pointer-events:none}
 @media(max-width:680px){body{font-size:11px}button,select,.card{padding:8px}nav,.row{gap:5px}kbd{display:none}#goal b{font-size:16px}#goal{min-width:64px}footer{gap:10px}}
 #hud.room{top:max(11%,68px);z-index:2;pointer-events:none}
 .room details{width:min(420px,100%);max-height:calc(100dvh - 100px);overflow:auto;background:#10182ef7;border:1px solid #ffffff30;border-radius:14px;pointer-events:auto}
@@ -121,6 +136,7 @@ nav #music{max-width:25vw;padding:9px 4px;color:#6be5fc}
 <button>Hacker · 3 min + AI</button>
 <button>Impossible · 2 min · 3× AI speed</button>
 </div>
+<div id="runTip">Clear 10 levels to finish a difficulty. Beat all five to win.</div>
 <p>Choose a mode, then your skin</p>
 <div class="modes">
 <a href="#solo" style="--accent:#ff9865"><small>01 / ONE PLAYER</small><b>Solo</b><span>WASD or arrow keys</span></a>
@@ -149,7 +165,8 @@ nav #music{max-width:25vw;padding:9px 4px;color:#6be5fc}
 </section>
 <div id="hint"></div>
 <footer></footer>
-<dialog><h2></h2><p></p><button id="resume">Resume</button> <button id="restart">Restart</button></dialog>
+<div id="raceNotice" role="status" hidden></div>
+<dialog><h2></h2><p></p><div id="roundResult"></div><button id="resume">Resume</button> <button id="restart">Restart</button> <button id="resultModes">Modes</button></dialog>
 <script src="three.min.js"></script>
 <script src="race.js"></script>
 <script src="fruits.js"></script>

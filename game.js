@@ -426,15 +426,61 @@ const [mode,requested]=location.hash.slice(1).split('/')
 const difficulty=race.difficulty(requested)
 const choices=document.querySelectorAll('#difficulty button')
 const modes=document.querySelectorAll('.modes a')
+const difficulties=Object.keys(race.durations)
+function loadRun(group,id){
+  const key='kitsune-run-'+group+'-'+id
+  let done=new Set()
+  let health=race.maxHealth
+  try{
+    const saved=JSON.parse(sessionStorage.getItem(key)||'[]')
+    const completed=Array.isArray(saved)?saved:saved.done
+    done=new Set(difficulties.filter(name=>completed.includes(name)))
+    health=race.runHealth(saved.health)
+  }catch{}
+  return {done,health,save(){
+    try{sessionStorage.setItem(key,JSON.stringify({done:[...done],health:this.health}))}catch{}
+  },forget(){
+    try{sessionStorage.removeItem(key)}catch{}
+  },clear(){
+    done.clear()
+    this.health=race.maxHealth
+    this.forget()
+  }}
+}
+const runs=[loadRun(mode||'solo',0),loadRun(mode||'solo',1)]
+const nextRound=run=>difficulties.find(name=>!run.done.has(name))
+function finishRound(run,name){
+  run.done.add(name)
+  run.save()
+}
+function checklist(run){
+  const list=document.createElement('div')
+  list.className='checks'
+  for(const name of difficulties){
+    const badge=document.createElement('span')
+    const done=run.done.has(name)
+    badge.className=done?'done':''
+    badge.textContent=name+(done?' ✓ Done':'')
+    list.append(badge)
+  }
+  return list
+}
 function selectDifficulty(level){
   choices.forEach(button=>button.setAttribute('aria-pressed',button.value===level))
   modes.forEach(link=>link.hash=link.hash.split('/')[0]+'/'+level)
 }
 choices.forEach((button,i)=>{
-  button.value=Object.keys(race.durations)[i]
+  button.value=difficulties[i]
+  if(runs[0].done.has(button.value)){
+    const badge=document.createElement('span')
+    badge.className='done'
+    badge.textContent='✓ Done'
+    button.append(badge)
+  }
   button.onclick=()=>selectDifficulty(button.value)
 })
-selectDifficulty(difficulty)
+selectDifficulty(!mode?nextRound(runs[0])||'Easy':difficulty)
+if(!mode&&runs[0].done.size)$('#runTip').textContent='Solo · '+runs[0].done.size+' / 5 rounds done · Clear all five to win.'
 const lan=window.kitsuneRoom===true&&mode==='multi'
 const picking=!lan&&!['solo','duo'].includes(mode)
 document.body.classList.toggle('picking',picking)
@@ -521,7 +567,9 @@ function setupSkinScreen(){
     $('#nameFields span').textContent=target==='#duo'?'P1 name':target==='#multi'?'LAN nickname':'Your name'
     fields[0].placeholder=target==='#multi'?'Auto-assign':'Ember'
     $('#skinMode').textContent=link.querySelector('b').textContent+' · '+level
-    if(race.aiSpeed[level])$('#skinMode').textContent+=' · '+race.maxHealth+' HP · −'+race.touchDamage+' HP per AI touch'
+    const run=loadRun(target.slice(1),0)
+    $('#skinMode').textContent+=' · '+run.health+' HP · No healing'
+    if(race.aiSpeed[level])$('#skinMode').textContent+=' · −'+race.touchDamage+' HP per AI touch'
     $('#playSkin').textContent=target==='#multi'?'Join lobby →':'Start race →'
     if(!grid.children.length)buildGallery()
     selectPlayer(0)
@@ -610,14 +658,17 @@ function showTimer(ms,level=difficulty){
   if(timer.textContent!==value)timer.textContent=value
   timer.classList.toggle('urgent',ms<=60000)
 }
+function roundCount(p){
+  const run=runs[lan?0:p.id]
+  return 'Rounds cleared: '+run.done.size+' / '+difficulties.length
+}
+function raceNotice(text){
+  const notice=$('#raceNotice')
+  notice.textContent=text
+  notice.hidden=!text
+}
 function timeout(){
-  won=true
-  menu()
-  const id=race.winner(active)
-  $('dialog h2').textContent="Time’s up!"
-  $('dialog p').textContent=active.length===1
-    ? 'Level '+active[0].level+' · '+active[0].score+'/'+active[0].level*50+' points'
-    : id===null?'Draw!':names[id]+' wins!'
+  menu(null,'Time’s up! Clear all 10 levels to finish this round.')
 }
 function showHealth(meter,health){
   const previous=Number(meter.dataset.hp)
@@ -628,11 +679,14 @@ function showHealth(meter,health){
   if(health<previous)meter.animate([{backgroundColor:'#ff4158',transform:'scale(1.04)'},{backgroundColor:'transparent',transform:'scale(1)'}],350)
 }
 function update(p){
+  p.card.querySelector('.rounds').textContent=roundCount(p)
   p.card.querySelector('span').textContent='Lv '+p.level+' · '+p.score+'/'+(50*p.level)
   p.card.querySelector('.track div').style.width=Math.min(100,2*p.score/p.level)+'%'
 }
 function reset(){
   dialog.close()
+  raceNotice('')
+  window.stopWomp?.()
   keys.clear()
   started=won=false
   bots=race.thieves(difficulty)
@@ -641,33 +695,61 @@ function reset(){
   showTimer(remaining)
   active=players.slice(0,mode==='solo'?1:2)
   for(const p of players){
+    if(p.failedRun)runs[p.id].clear()
+    p.failedRun=false
     p.g.visible=active.includes(p)
     p.card.hidden=!p.g.visible
+    if(!p.card.querySelector('.rounds')){
+      const count=document.createElement('div')
+      count.className='rounds'
+      p.card.append(count)
+    }
     p.card.querySelector('strong').textContent='P'+(p.id+1)+' · '+names[p.id]
     p.g.position.set(active.length===1?0:p.id?6:-6,0,0)
     p.heading=p.body.rotation.y=0
     p.level=1
     p.score=0
-    race.resetHealth(p)
+    race.resetHealth(p,runs[p.id].health)
     const meter=p.card.querySelector('.health')
-    meter.hidden=!bots.length
-    if(bots.length)showHealth(meter,p.health)
+    meter.hidden=false
+    showHealth(meter,p.health)
     race.resetAbility(p)
     update(p)
   }
   while(fruits.length)scene.remove(fruits.pop().g)
   fruitRules.seed(22,spawn)
-  $('#hint').textContent=(active.length===1?'Move with WASD or arrows':names[0]+' uses WASD · '+names[1]+' uses arrows')+' · Collect fruit to clear all 10 levels'
+  $('#hint').textContent=(active.length===1?'Move with WASD or arrows':names[0]+' uses WASD · '+names[1]+' uses arrows')+' · Clear 10 levels to finish '+difficulty
 }
-function menu(winner){
+let nextDifficulty
+function menu(winner,loss){
+  won=!!(winner||loss)
   if(started)remaining=Math.max(0,endsAt-performance.now())
   keys.clear()
-  $('h2').textContent=winner?names[winner.id]+' wins!':'Paused'
-  $('dialog p').textContent=winner?'All 10 levels cleared.':'Collect 50 more points each level. Finish level 10 to win.'
+  raceNotice('')
+  dialog.dataset.end=String(won)
+  if(winner)finishRound(runs[winner.id],difficulty)
+  nextDifficulty=winner?nextRound(runs[winner.id]):loss?'Easy':difficulty
+  const complete=winner&&!nextDifficulty
+  const title=complete?'You win!':difficulty+' ✓ Done'
+  $('dialog h2').textContent=winner?(active.length===1?title:names[winner.id]+' · '+(complete?'Wins!':title)):loss?'Good luck next time!':'Paused'
+  $('dialog p').textContent=winner?(complete?'All five difficulties cleared!':'All 10 levels cleared. Next up: '+nextDifficulty):loss||'Finish all 10 levels to mark this round done.'
+  $('#roundResult').replaceChildren(...active.map(p=>{
+    const result=document.createElement('section')
+    result.textContent=(active.length>1?names[p.id]+' · ':'')+roundCount(p)+' · '+p.health+' HP'
+    result.append(checklist(runs[p.id]))
+    if(loss||(won&&p.failedRun)||complete)runs[p.id].clear()
+    return result
+  }))
+  $('#restart').textContent=!won?'Restart':winner&&!complete?'Next → '+nextDifficulty:'Start again · Easy'
   $('#resume').hidden=won
   dialog.showModal()
 }
-$('#restart').onclick=reset
+$('#restart').onclick=()=>{
+  const target=nextDifficulty||'Easy'
+  if(target===difficulty)reset()
+  else location.hash=mode+'/'+target
+}
+$('#resultModes').onclick=()=>location.hash=''
 
 $('#resume').onclick=resumeRace
 $('#pause').onclick=()=>menu()
@@ -701,6 +783,7 @@ function collect(p,item){
 function step(dt,t){
   for(const item of fruits)animateFruit(item,t)
   for(const p of active){
+    if(!p.health)continue
     const down=(key,arrow)=>Number((!p.id&&keys.has('Key'+key))||((p.id||active.length===1)&&keys.has('Arrow'+arrow)))
     const x=down('D','Right')-down('A','Left'),z=down('S','Down')-down('W','Up')
     const len=Math.hypot(x,z),pos=p.g.position
@@ -721,15 +804,25 @@ function step(dt,t){
   }
   if(started&&bots.length){
     race.hunt(bots,fruits,dt,active,replaceFruit)
+    const eliminated=[]
     for(const p of active){
-      if(race.checkContact(p,bots))showHealth(p.card.querySelector('.health'),p.health)
+      if(!p.health)continue
+      if(race.checkContact(p,bots)){
+        showHealth(p.card.querySelector('.health'),p.health)
+        runs[p.id].health=p.health
+        if(p.health)runs[p.id].save()
+      }
+      if(!p.health){
+        p.failedRun=true
+        runs[p.id].forget()
+        eliminated.push(p)
+        p.g.visible=false
+      }
     }
-    if(active.some(p=>!p.health)){
-      won=true
-      const survivor=active.find(p=>p.health)
-      menu(survivor)
-      if(!survivor)$('dialog h2').textContent=active.length===1?'Game over':'Draw!'
-      $('dialog p').textContent=active.filter(p=>!p.health).map(p=>names[p.id]).join(' and ')+' ran out of health.'
+    if(eliminated.length){
+      window.playWomp?.()
+      if(active.every(p=>!p.health))menu(null,active.length===1?'You ran out of health.':'Both players ran out of health.')
+      else raceNotice(names[eliminated[0].id]+' · Good luck next time!\n'+roundCount(eliminated[0]))
     }
     drawThieves(bots,t)
     $('#hint').textContent=stolenText(bots)

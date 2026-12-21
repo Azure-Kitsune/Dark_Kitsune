@@ -3,8 +3,11 @@ const race = {
   playerSpeed:10,
   maxHealth:500,
   touchDamage:10,
-  resetHealth(p){
-    p.health=this.maxHealth
+  runHealth(value){
+    return Number.isInteger(value)&&value>0&&value<=this.maxHealth?value:this.maxHealth
+  },
+  resetHealth(p,remaining){
+    p.health=this.runHealth(remaining)
     p.touching=new Set()
   },
   checkContact(p,bots,position=p){
@@ -94,7 +97,9 @@ const race = {
       if(!leader||p.level>leader.level||p.level===leader.level&&p.score>leader.score)leader=p
     }
     const speed=(9+.6*(level-1))*bots[0].multiplier
-    const cooldown=.22-.02*(level-1)
+    // Impossible thieves sprint at 3x speed, then leave a short pickup window.
+    const extraWait=bots[0].multiplier===this.aiSpeed.Impossible ? .68 : 0
+    const cooldown=.22-.02*(level-1)+extraWait
     const claimed=new Set()
     for(const bot of bots){
       bot.level=level
@@ -142,9 +147,11 @@ const race = {
       return {...p,rank}
     })
   },
+  rounds(p){
+    return p.level===10&&p.score>=500 ? 10 : p.level-1
+  },
   winner(players){
-    const [first,second]=this.standings(players)
-    return !first||first.health===0||second?.rank===1 ? null : first.id
+    return [...players].find(p=>p.health>0&&this.rounds(p)===10)?.id??null
   }
 }
 if(typeof module!=='undefined')module.exports=race

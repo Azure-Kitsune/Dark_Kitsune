@@ -23,16 +23,22 @@ function spawn(type){
   fruit.push(f)
 }
 function place(p){
-  race.resetHealth(p)
+  race.resetHealth(p,p.health)
   race.resetAbility(p)
   Object.assign(p,{x:5*(p.id%5-2),z:p.id<5?-3:3,level:1,score:0,angle:0,moving:false,dx:0,dz:0})
 }
 function reset(){
+  for(const p of room.values()){
+    if(!p.health||winner===null||p.completed.size===Object.keys(race.durations).length){
+      p.health=race.maxHealth
+      p.completed.clear()
+    }
+    place(p)
+  }
   difficulty='Easy'
   phase='waiting'
   bots=[]
   winner=null
-  for(const p of room.values())place(p)
   fruit.length=0
   fruitRules.seed(32,spawn)
 }
@@ -72,6 +78,7 @@ function tick(){
     const finished=race.pickup(p,type,fruitRules.points[type])
     spawn(fruitRules.roll())
     if(finished){
+      p.completed.add(difficulty)
       finalTime=endsAt-now
       winner=p.id
       phase='finished'
@@ -84,14 +91,14 @@ function tick(){
     spawn(fruitRules.roll())
   })
   if(bots.length){
-    let alive=0,lastAlive=null
+    let alive=0
     for(const p of room.values()){
       if(p.health)race.checkContact(p,bots)
-      if(p.health){alive++;lastAlive=p.id}
+      if(p.health)alive++
       else p.moving=false
     }
-    if(!alive||(alive===1&&room.size>1)){
-      winner=lastAlive
+    if(!alive){
+      winner=null
       phase='finished'
       finalTime=endsAt-now
       deadline=now+6000
@@ -126,6 +133,8 @@ const server=http.createServer((req,res)=>{
       let id=0
       while(used.has(id))id++
       const p={id,name:race.nickname(msg.name)||race.defaultNames[id],skin:skins.has(msg.skin)?msg.skin:'Fox'}
+      p.health=race.runHealth(msg.health)
+      p.completed=new Set(Object.keys(race.durations).filter(level=>Array.isArray(msg.completed)&&msg.completed.includes(level)))
       place(p)
       room.set(key,p)
     }

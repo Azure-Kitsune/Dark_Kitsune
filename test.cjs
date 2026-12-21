@@ -18,11 +18,14 @@ for(let i=0;i<25;i++){
 }
 assert.equal(target.health,0)
 assert.equal(race.winner([target]),null)
-assert.equal(race.winner([target,{id:2,health:10,level:1,score:0}]),2)
+assert.equal(race.winner([target,{id:2,health:10,level:1,score:0}]),null)
 race.resetHealth(target)
 assert.equal(race.checkContact(target,[]),0)
 assert.equal(race.checkContact(target,attackers),20)
 assert.equal(target.health,480)
+race.resetHealth(target,target.health)
+assert.equal(target.health,480)
+assert.equal(race.runHealth(510),500)
 console.log('AI contact, separation, elimination and health reset passed')
 function racer(skin,level=1){
   const player={skin,level,score:0}
@@ -69,8 +72,17 @@ assert.equal(race.clock(-1),'00:00')
 const a={id:0,level:2,score:5}
 const standings=race.standings([a,{id:1,level:1,score:45},{id:2,level:2,score:5},{id:3,level:2,score:10}])
 assert.deepEqual(standings.map(p=>[p.id,p.rank]),[[3,1],[0,2],[2,2],[1,4]])
-assert.equal(race.winner([a,{id:1,level:1,score:45}]),0)
-assert.equal(race.winner([a,{id:1,level:2,score:10}]),1)
+assert.equal(race.winner([a,{id:1,level:1,score:45}]),null)
+const finisher={id:0,skin:'Mare',health:370,level:1,score:0}
+race.resetAbility(finisher)
+for(let round=1;round<=10;round++){
+  assert.equal(race.rounds(finisher),round-1)
+  assert.equal(race.winner([finisher]),null)
+  assert.equal(race.pickup(finisher,4,round*50),round===10)
+  assert.equal(finisher.health,370)
+}
+assert.equal(race.rounds(finisher),10)
+assert.equal(race.winner([finisher]),0)
 assert.equal(race.winner([a,{id:1,level:2,score:5}]),null)
 assert.deepEqual(race.thieves('Extreme'),[])
 const thieves=race.thieves('Hacker')
@@ -92,6 +104,8 @@ for(let level=1;level<=10;level++){
   previousSpeed=bot.x-start
   target.x=bot.x
   race.hunt([bot],[target],.1,[{level:1}],()=>{})
+  race.hunt([fast],[{x:fast.x,z:fast.z,type:0}],.025,[{level}],()=>{})
+  assert.ok(Math.abs(fast.wait-bot.wait-.68)<1e-8)
   assert.equal(bot.level,level)
   assert.ok(bot.wait<previousWait && bot.wait>0)
   previousWait=bot.wait
@@ -127,7 +141,10 @@ server.listen(0,'127.0.0.1',async()=>{
     assert.notDeepEqual(state.bots,first.bots)
     await play({key:clients[4].key,leave:true})
     assert.equal(first.players[0].name,race.defaultNames[first.players[0].id])
-    const replacement=await play({join:true,skin:'Rainbow Kitsune',name:'  Moon   Fox  '})
+    const replacement=await play({join:true,skin:'Rainbow Kitsune',name:'  Moon   Fox  ',health:340})
+    assert.equal(replacement.players.find(p=>p.id===replacement.id).health,340)
+    const nextPoll=await play({key:replacement.key,health:500})
+    assert.ok(nextPoll.players.find(p=>p.id===replacement.id).health<=340)
     const observer=await play({key:clients[0].key})
     assert.equal(observer.players.find(p=>p.id===replacement.id).name,'Moon Fox')
     assert.equal(replacement.id,clients[4].id)
@@ -137,8 +154,8 @@ server.listen(0,'127.0.0.1',async()=>{
     const end=await play({key:clients[0].key})
     assert.equal(end.phase,'finished')
     assert.equal(end.remaining,0)
-    assert.equal(end.winner,race.winner(end.players))
-    console.log('Timer and timeout winner passed')
+    assert.equal(end.winner,null)
+    console.log('Timer and no winner on timeout passed')
     console.log('Ten players, room limit, countdown, movement and rejoining passed')
     clients[4]=replacement
     await Promise.all(clients.map(c=>play({key:c.key,leave:true})))

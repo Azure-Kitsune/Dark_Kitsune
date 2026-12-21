@@ -2,14 +2,16 @@
   const hud=$('#hud'),hint=$('#hint')
   hud.className='room'
   hud.innerHTML=`<details open>
-    <summary>Leaderboard <span id="myRank"></span><div class="health" hidden></div></summary>
+    <summary>Leaderboard <span id="myRank"></span><span class="rounds"></span><div class="health" hidden></div></summary>
     <table aria-label="Live multiplayer standings">
       <thead><tr><th>Rank</th><th>Player</th><th>Level</th><th>Points / Goal</th><th id="hpColumn" hidden>HP</th></tr></thead>
       <tbody></tbody>
     </table>
   </details>`
   const board=hud.querySelector('details'),body=hud.querySelector('tbody')
-  let previousPhase
+  let previousPhase,defeated=false
+  const run=runs[0]
+  let resetRun=false
   $('nav').innerHTML='<span id="count"></span><button id="start">Start race</button><button id="exit">Leave</button>'
   const start=$('#start')
   start.disabled=true
@@ -33,13 +35,41 @@
     start.hidden=s.phase!=='waiting'
     if(s.phase==='waiting')showTimer(race.durations[difficulty])
     else showTimer(s.remaining,s.difficulty)
-    const result=(s.remaining===0?'Time’s up! ':'')+(s.winner===null?'Draw!':names[s.winner]+' wins!')
+    const result=s.winner===null?(s.remaining===0?'Time’s up!':'Everyone is out!'):names[s.winner]+' cleared '+s.difficulty+'!'
     const status={waiting:count<2?'Waiting for another player':'Start to use your difficulty for everyone',countdown:'Race starts in '+s.seconds,playing:'WASD or arrows · Clear level 10 to win',finished:result+' Next lobby in '+s.seconds}
     if(bots.length)status.playing=stolenText(bots)
     const me=s.players.find(p=>p.id===s.id)
+    if(s.phase==='waiting'&&resetRun){
+      run.clear()
+      resetRun=false
+    }
+    if(!resetRun&&me.health&&me.health!==run.health){
+      run.health=me.health
+      run.save()
+    }
+    if(me.health)defeated=false
+    if(!me.health&&!defeated){
+      defeated=true
+      run.forget()
+      resetRun=true
+      window.playWomp?.()
+    }
+    if(s.phase==='finished'){
+      if(previousPhase!=='finished'){
+        if(s.winner===s.id)finishRound(run,s.difficulty)
+        if(!nextRound(run)||s.winner===null){
+          resetRun=true
+          run.forget()
+        }
+      }
+      const title=s.winner===s.id?(nextRound(run)?s.difficulty+' ✓ Done':'You win! All five difficulties cleared!'):result+' Good luck next time!'
+      raceNotice(title+'\n'+roundCount(me))
+    }else if(defeated){
+      raceNotice('Good luck next time!\n'+roundCount(me)+' · Spectating until the next race')
+    }else if(previousPhase!==s.phase)raceNotice('')
     const meter=hud.querySelector('.health')
-    meter.hidden=$('#hpColumn').hidden=!bots.length
-    if(bots.length)showHealth(meter,me.health)
+    meter.hidden=$('#hpColumn').hidden=false
+    showHealth(meter,me.health)
     if(!me.health)status.playing='Out of health · Spectating'
     hint.textContent='You are '+names[s.id]+' · '+status[s.phase]
     if(previousPhase!==s.phase){
@@ -48,8 +78,9 @@
       previousPhase=s.phase
     }
     const ranking=race.standings(s.players)
-    const rows=JSON.stringify(ranking.map(p=>[p.id,p.name,p.level,p.score,p.id===s.id,bots.length,p.health]))
+    const rows=run.done.size+JSON.stringify(ranking.map(p=>[p.id,p.name,p.level,p.score,p.id===s.id,bots.length,p.health]))
     if(hud.dataset.rows!==rows){
+      hud.querySelector('.rounds').textContent=roundCount(me)+(run.done.size?' · '+[...run.done].map(name=>name+' ✓ Done').join(' · '):'')
       const rank=ranking.find(p=>p.id===s.id).rank
       $('#myRank').textContent='#'+rank+' of '+count+' · Lv '+me.level+' · '+me.score+'/'+(50*me.level)
       body.replaceChildren(...ranking.map(p=>{
@@ -65,7 +96,7 @@
         }
         row.insertCell().textContent=p.level
         row.insertCell().textContent=p.score+' / '+(50*p.level)
-        if(bots.length)row.insertCell().textContent=p.health||'Out'
+        row.insertCell().textContent=p.health||'Out'
         return row
       }))
       hud.dataset.rows=rows
@@ -99,7 +130,8 @@
   async function poll(){
     if(leaving)return
     try{
-      const response=await post({key,join:!key,...outfits[0],start:begin,difficulty,dx:held('D','Right')-held('A','Left'),dz:held('S','Down')-held('W','Up')})
+      const progress=key?{}:{health:run.health,completed:[...run.done]}
+      const response=await post({key,join:!key,...progress,...outfits[0],start:begin,difficulty,dx:held('D','Right')-held('A','Left'),dz:held('S','Down')-held('W','Up')})
       const s=await response.json()
       if(s.error){
         hint.textContent=s.error+' · Retrying…'
