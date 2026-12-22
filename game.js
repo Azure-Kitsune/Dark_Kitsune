@@ -1122,22 +1122,23 @@ function stolenText(states){
   return 'AI level '+states[0].level+' · Stolen fruit: '+states.reduce((sum,b)=>sum+b.stolen,0)
 }
 const {tiers,points,tints}=fruitRules
-const best=points.indexOf(Math.max(...points))
+const best=points.indexOf(Math.max(...points.slice(0,fruitRules.tydzy)))
 $('#raceTip').innerHTML='Each skin has an automatic ability. Base speed is '+race.playerSpeed+' units per second.<br>'+
   'Look for <strong style="color:#'+tints[best]+'">'+tiers[best]+' fruit</strong> for '+points[best]+' points.'
 function fruitReward(i){
   return tokenAmount(fruitRules.coins[i])
 }
-function showFruitGuide(level){
+let rareBoost=false
+function showFruitGuide(level,boost=false){
   const guide=$('footer')
-  if(guide.dataset.difficulty===level)return
+  if(guide.dataset.difficulty===level&&rareBoost===boost)return
+  rareBoost=boost
+  const rarity=$('#rareBoost')
+  rarity.value=String(fruitRules.multiplier(boost))
+  $('#activeRarity').textContent=rarity.selectedOptions[0].textContent
   guide.dataset.difficulty=level
-  const odds=fruitRules.chances.slice()
-  if(level==='Impossible'){
-    odds[fruitRules.tydzy]=Number((fruitRules.spawnChance(level)*100).toFixed(3))
-    odds[0]=Number((fruitRules.chances[0]+fruitRules.chances[fruitRules.tydzy]-odds[fruitRules.tydzy]).toFixed(3))
-  }
-  guide.innerHTML=tiers.map((name,i)=>{
+  const odds=fruitRules.odds(level,boost)
+  guide.innerHTML=tiers.slice(0,odds.length).map((name,i)=>{
     const effect=i===fruitRules.tydzy?'Skip round':points[i]+' pts'
     return '<span><i style="color:#'+tints[i]+'"></i>'+name+
       ' <b title="'+fruitReward(i)+'" aria-label="'+fruitReward(i)+'">'+fruitRules.coins[i]+'</b>'+
@@ -1153,7 +1154,7 @@ skins[fruitRules.tydzy].emissive.setHex(0x2189a0)
 const stem=new T.CylinderGeometry(.026,.044,.31,7)
 function animateFruit(item,t){
   item.f.position.y=.47+.024*Math.sin(t*2+item.x)
-  if(item.type===fruitRules.tydzy){
+  if(item.type>=fruitRules.tydzy){
     item.f.position.y=.78+.11*Math.sin(t*3)
     item.f.rotation.y=t*2
   }
@@ -1182,6 +1183,23 @@ function spawn(type,remote){
     }
   }
   if(tiers[type]==='God') for(let i=-1;i<=1;i++) mesh(f,cone,'ffe47a',i*.24,.75,0,.19,.32,.19)
+  if(tiers[type]==='Sunflare'){
+    for(let i=0;i<12;i++){
+      const a=i*Math.PI/6
+      mesh(f,cone,'ffcf38',.59*Math.sin(a),.59*Math.cos(a),0,.18,.44,.18).rotation.z=-a
+    }
+  }
+  if(tiers[type]==='Moonstone'){
+    mesh(f,ring,'e6ffff',0,.72,0,.52).rotation.x=Math.PI/2
+    for(const side of [-1,1])mesh(f,gem,'ceffff',side*.56,0,0,.24,.56,.24)
+  }
+  if(tiers[type]==='Void Star'){
+    for(let i=0;i<5;i++){
+      const a=i*Math.PI*2/5
+      mesh(f,gem,'ff7bed',.67*Math.sin(a),.67*Math.cos(a),0,.27,.58,.27).rotation.z=-a
+    }
+    mesh(f,ring,'261042',0,0,0,.58)
+  }
   if(type===fruitRules.tydzy){
     for(const s of [-1,1]){
       const orbit=mesh(f,ring,s===1?'ffdf72':'81ffff',0,0,0,.69)
@@ -1339,6 +1357,7 @@ function replayLens(){
 }
 const clipUI=$('#highlight')
 let passage=null
+const hallExit=15
 function difficultyGate(p,from,to){
   if(matchMedia('(prefers-reduced-motion: reduce)').matches)return
   const world=new T.Scene(),lens=new T.PerspectiveCamera(41,1,.1,80)
@@ -1349,7 +1368,7 @@ function difficultyGate(p,from,to){
   world.add(sun,new T.HemisphereLight(0xfff5ff,0x9690b5,1.6))
   const accent=['#67359d','#14657c','#ab3453'][p.id%3]
   const hinges=[]
-  for(let row=-9;row<15;row++){
+  for(let row=-9;row*1.5-3<hallExit+16;row++){
     const z=row*1.5-3
     for(let col=-1;col<=1;col++)
       mesh(world,box,(row+col)%2?'#8e8191':'#a3969c',col*2,-.22,z,1.99,.44,1.49)
@@ -1390,12 +1409,13 @@ function difficultyGate(p,from,to){
     mesh(gate,box,'#e3a659',0,.03,0,4,.035,.28)
   }
   doorway(-3,accent,['#603530','#80432e'])
-  doorway(3,'#166779',['#12405a','#22647a'])
+  doorway(hallExit,'#166779',['#12405a','#22647a'])
   // A torchlit hall connects the two thresholds.
-  mesh(world,box,'#35334b',0,4.5,0,6,.5,6)
+  const middle=(hallExit-3)/2
+  mesh(world,box,'#35334b',0,4.5,middle,6,.5,hallExit+3)
   for(const side of [-1,1]){
-    for(let i=0;i<7;i++)mesh(world,box,i%2?'#474563':'#545574',side*2.8,.33+i*.66,0,.44,.65,4)
-    for(const z of [-1.55,0,1.55]){
+    for(let i=0;i<7;i++)mesh(world,box,i%2?'#474563':'#545574',side*2.8,.33+i*.66,middle,.44,.65,hallExit+1)
+    for(let z=-1.5;z<hallExit;z+=1.5){
       mesh(world,box,'#39374f',side*2.5,2.1,z,.34,4.2,.32)
       mesh(world,gem,'ffcf72',side*2.27,2.35,z,.22,.65,.22)
     }
@@ -1419,9 +1439,10 @@ function closePassage(){
 }
 function drawPassage(now){
   const {world,lens,runner,model,hinges,start}=passage
-  const t=Math.max(0,(now-start)/1000),u=Math.min(1,t/(lan?2.85:4.5))
+  const distance=hallExit+15
+  const t=Math.max(0,(now-start)/1000),u=Math.min(1,t/(lan?2.85:distance/4))
   if(u===1){closePassage();return}
-  const z=-9+18*u
+  const z=-9+distance*u
   for(const {hinge,side,at} of hinges){
     const open=T.MathUtils.smoothstep(z,at-4.9,at-1.75)
     hinge.rotation.y=-side*open*1.55
@@ -1432,14 +1453,14 @@ function drawPassage(now){
   lens.aspect=innerWidth/innerHeight
   lens.updateProjectionMatrix()
   const scale=Math.max(1,.88/lens.aspect)
-  if(z<.35){
+  if(z<hallExit-2.65){
     // Stay behind the runner until the entire character is inside the hall.
     const follow=T.MathUtils.smoothstep(z,-8,-2)
     lens.position.set(1.5-1.35*follow,2.9-.75*follow,z-5.6*scale)
     lens.lookAt(0,1.05,z+1.15)
   }else{
     // Watch the second doors finish opening from outside the exit.
-    const exit=T.MathUtils.smoothstep(z,3.7,9)
+    const exit=T.MathUtils.smoothstep(z,hallExit+.7,hallExit+6)
     const angle=.14+1.04*exit
     const radius=(7.4-2.45*exit)*scale
     lens.position.set(Math.sin(angle)*radius,2.55-.65*exit,z+Math.cos(angle)*radius)
@@ -1730,12 +1751,14 @@ function reset(){
     update(p)
   }
   while(fruits.length)scene.remove(fruits.pop().g)
-  fruitRules.seed(22,spawn,Math.random,difficulty)
+  if(!lan)showFruitGuide(difficulty,rareBoost)
+  fruitRules.seed(22,spawn,Math.random,difficulty,rareBoost)
   $('#hint').textContent=(active.length===1?'Move with WASD or arrows':names[0]+' uses WASD · '+names[1]+' uses arrows')+' · Clear 10 levels to finish '+difficulty
 }
 let nextDifficulty
 function menu(winner,loss,tydzy=false){
   won=!!(winner||loss)
+  if(won&&!lan)showFruitGuide(difficulty)
   if(started)remaining=Math.max(0,endsAt-performance.now())
   keys.clear()
   raceNotice('')
@@ -1801,7 +1824,7 @@ onkeyup=e=>keys.delete(e.code)
 function replaceFruit(item){
   scene.remove(item.g)
   fruits.splice(fruits.indexOf(item),1)
-  spawn(fruitRules.roll(Math.random(),difficulty))
+  spawn(fruitRules.roll(Math.random(),difficulty,rareBoost))
 }
 function collect(p,item){
   earnCoins(p.id,fruitRules.coins[item.type])
@@ -1924,7 +1947,13 @@ if(!picking&&['localhost','127.0.0.1','[::1]'].includes(location.hostname)){
     $('#ownerAbility').textContent=race.ownerSkins[ownerSkin.value]||'Return to your regular skin.'
   }
   ownerSkin.onchange()
-  tiers.forEach((name,i)=>$('#ownerFruit').add(new Option(name,i)))
+  const exclusive=document.createElement('optgroup')
+  exclusive.label='Admin only'
+  tiers.forEach((name,i)=>{
+    if(i>fruitRules.tydzy)exclusive.append(new Option(name+' · '+points[i]+' pts · '+fruitRules.coins[i]+' tokens',i))
+    else $('#ownerFruit').add(new Option(name,i))
+  })
+  $('#ownerFruit').append(exclusive)
   function lock(){
     ownerUnlocked=false
     showCoins(0)
@@ -2017,6 +2046,12 @@ if(!picking&&['localhost','127.0.0.1','[::1]'].includes(location.hostname)){
     if(command==='end'&&!confirm('End this round for everyone and return to the lobby?'))return
     button.disabled=true
     try{
+      if(command==='boost'){
+        await request(lan?'boost':'unlock',value)
+        if(!lan)showFruitGuide(difficulty,value===1?false:value)
+        status.textContent='Fruit rarity applied.'
+        return
+      }
       if(command==='giftTokens'||command==='giftSkin'){
         const recipient=$('#giftTarget')
         if(!recipient.value){status.textContent='Choose a gift recipient.';return}

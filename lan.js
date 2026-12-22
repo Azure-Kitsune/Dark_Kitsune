@@ -57,7 +57,7 @@
   const held=(a,b)=>Number(keys.has('Key'+a)||keys.has('Arrow'+b))
   function display(s){
     receiveGift(s.gift)
-    showFruitGuide(s.difficulty)
+    showFruitGuide(s.difficulty,s.rareBoost)
     const earned=BigInt(s.coinsEarned)
     if(earned>credited){
       earnCoins(0,earned-credited)

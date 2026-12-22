@@ -9,11 +9,17 @@ const server=require('./server.cjs')
 const assert=require('node:assert/strict')
 const race=require('./race.js')
 const fruits=require('./fruits.js')
+for(const factor of [.5,1.25,1.5,1.75]){
+  const counts=fruits.chances.map(()=>0)
+  for(let i=0;i<100000;i++)counts[fruits.roll((i+.5)/100000,'Impossible',factor)]++
+  assert.deepEqual(counts,fruits.odds('Impossible',factor).map(rate=>Math.round(rate*1000)))
+  assert.equal(fruits.odds('Easy',factor).at(-1),.001*factor)
+}
 assert.equal(fruits.tydzyChance,.00001)
-const distribution=fruits.tiers.map(()=>0)
+const distribution=fruits.chances.map(()=>0)
 for(let i=0;i<100000;i++)distribution[fruits.roll((i+.5)/100000)]++
 assert.deepEqual(distribution,[44999,25000,14000,9000,4000,2000,1000,1])
-const impossibleRolls=fruits.tiers.map(()=>0)
+const impossibleRolls=fruits.chances.map(()=>0)
 for(let i=0;i<100000;i++)impossibleRolls[fruits.roll((i+.5)/100000,'Impossible')]++
 assert.deepEqual(impossibleRolls,[44100,25000,14000,9000,4000,2000,1000,900])
 for(const difficulty of ['Easy','OK','Extreme','Hacker'])assert.equal(fruits.spawnChance(difficulty),.00001)
@@ -138,7 +144,7 @@ const storm=racer('Storm Wolf')
 race.pickup(storm,0,5)
 assert.equal(race.speed(storm,1,0,0,false),14)
 assert.equal(race.speed(storm,0,0,0,false),10)
-assert.deepEqual(fruits.coins,[0,0,0,1,2,3,6,12])
+assert.deepEqual(fruits.coins,[0,0,0,1,2,3,6,12,15,35,25])
 assert.equal(Object.keys(race.abilities).filter(s=>race.owns({owned:[]},s)).length,20)
 assert.equal(Object.keys(race.prices).length,23)
 const capped={coins:14998,owned:[]}
@@ -320,6 +326,13 @@ server.listen(0,'127.0.0.1',async()=>{
     await wait(3100)
     assert.ok((await admin(host.key,'tokens',100)).ok)
     assert.ok((await admin(host.key,'time',60)).ok)
+    assert.ok((await admin(host.key,'boost',1.75)).ok)
+    assert.equal((await play({key:guest.key})).rareBoost,1.75)
+    for(let type=fruits.tydzy+1;type<fruits.tiers.length;type++){
+      assert.ok((await admin(host.key,'fruit',type,null,'')).error)
+      assert.ok((await admin(host.key,'fruit',type)).ok)
+      assert.ok((await play({key:guest.key})).fruit.some(f=>f.type===type))
+    }
     assert.ok((await admin(host.key,'fruit',fruits.tydzy)).ok)
     const changed=await play({key:host.key})
     assert.ok(changed.coinsEarned>=100&&changed.remaining>120000)

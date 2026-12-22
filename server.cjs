@@ -15,11 +15,12 @@ let bots=[]
 let endsAt=0,finalTime=0
 let phase='waiting',winner=null,deadline=0,serial=0
 let autoNext
+let rareBoost=false
 function countdown(level){
   difficulty=level
-  if(level==='Impossible'){
+  if(level==='Impossible'||rareBoost){
     fruit.length=0
-    fruitRules.seed(32,spawn,Math.random,level)
+    fruitRules.seed(32,spawn,Math.random,level,rareBoost)
   }
   bots=race.thieves(level)
   phase='countdown'
@@ -42,6 +43,7 @@ function place(p){
   Object.assign(p,{x:5*(p.id%5-2),z:p.id<5?-3:3,level:1,score:0,angle:0,moving:false,dx:0,dz:0})
 }
 function reset(keepProgress=false){
+  rareBoost=false
   autoNext=undefined
   for(const p of room.values()){
     if(!p.health||(!keepProgress&&winner===null)||p.completed.size===Object.keys(race.durations).length){
@@ -100,7 +102,7 @@ function tick(){
     if(type===fruitRules.tydzy||p.lastGain>=(p.highlight?.gain||0)){
       p.highlight={item,level,gain:p.lastGain,x:p.x,z:p.z,angle:p.angle}
     }
-    spawn(fruitRules.roll(Math.random(),difficulty))
+    spawn(fruitRules.roll(Math.random(),difficulty,rareBoost))
     if(finished){
       p.completed.add(difficulty)
       if(type===fruitRules.tydzy)autoNext=race.afterTydzy(difficulty,p.completed)
@@ -113,7 +115,7 @@ function tick(){
   }
   race.hunt(bots,fruit,.025,room.values(),item=>{
     fruit.splice(fruit.indexOf(item),1)
-    spawn(fruitRules.roll(Math.random(),difficulty))
+    spawn(fruitRules.roll(Math.random(),difficulty,rareBoost))
   })
   if(bots.length){
     let alive=0
@@ -160,7 +162,10 @@ const server=http.createServer((req,res)=>{
       if(command==='unlock')return send({ok:true})
       const owner=room.get(key)
       if(!owner)return send({error:'Join the room first.'})
-      if(command==='gift'){
+      if(command==='boost'){
+        if(![false,true,.5,1,1.25,1.5,1.75].includes(value)||phase==='finished')return send({error:'Choose a valid rarity before or during a race.'})
+        rareBoost=value===1?false:value
+      }else if(command==='gift'){
         const recipient=[...room.values()].find(p=>p.seat===value?.seat)
         if(!recipient||recipient===owner)return send({error:'Choose another connected player.'})
         if(recipient.gifts.length>=20)return send({error:'Wait for this player to receive their gifts.'})
@@ -225,7 +230,7 @@ const server=http.createServer((req,res)=>{
     p.dz=Math.sign(Number(msg.dz)||0)
     const players=[...room.values()].map(({id,seat,name,x,z,level,score,angle,moving,skin,alternate,health})=>({id,seat,name,x,z,level,score,angle,moving,skin,alternate,health}))
     const remaining=phase==='playing'?Math.max(0,endsAt-Date.now()):phase==='finished'?finalTime:race.durations[difficulty]
-    send({key,id:p.id,gift:p.gifts[0],coinsEarned:p.coinsEarned,highlight:p.highlight,bots,phase,winner,difficulty,autoNext,remaining,seconds:Math.ceil((deadline-Date.now())/1000),players,fruit})
+    send({key,id:p.id,gift:p.gifts[0],coinsEarned:p.coinsEarned,highlight:p.highlight,bots,phase,winner,difficulty,rareBoost,autoNext,remaining,seconds:Math.ceil((deadline-Date.now())/1000),players,fruit})
   })
 })
 server.on('listening',()=>{

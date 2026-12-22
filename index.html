@@ -220,6 +220,15 @@ body.replaying :is(header,#hud,#hint,footer,#raceNotice){display:none}
     <div><input type="password" placeholder="Owner code" aria-label="Owner code" autocomplete="off" required><button>Unlock</button></div>
   </form>
   <section id="ownerActions" hidden>
+    <label for="rareBoost">Fruit rarity · <span id="activeRarity">Normal</span></label>
+    <div><select id="rareBoost">
+      <option value="0.5">Half odds</option>
+      <option value="1" selected>Normal</option>
+      <option value="1.25">25% higher</option>
+      <option value="1.5">50% higher</option>
+      <option value="1.75">75% higher</option>
+    </select><button data-action="boost">Apply rarity</button></div>
+    <p>Changes Rare through Tydzy odds for everyone until the round ends. Only new spawns change.</p>
     <section id="ownerGifts">
       <strong>🎁 Give a gift</strong>
       <p id="giftHelp">Choose another player in this room.</p>
@@ -235,6 +244,7 @@ body.replaying :is(header,#hud,#hint,footer,#raceNotice){display:none}
       <p>/moretime 60 · /morekitsunetokens 100</p>
     </form>
     <div><select aria-label="Fruit rarity" id="ownerFruit"></select><button data-action="fruit">Spawn fruit</button></div>
+    <p>Only admins can spawn Sunflare, Moonstone and Void Star. Anyone can collect them.</p>
     <div><input aria-label="Kitsune Tokens" type="text" inputmode="numeric" pattern="[0-9]+" required value="100"><button data-action="tokens">Give me tokens</button></div>
     <div><input aria-label="Extra seconds" type="number" min="1" max="600" value="60"><button data-action="time">Add seconds</button></div>
     <section id="roomActions">
