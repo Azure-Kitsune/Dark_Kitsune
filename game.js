@@ -288,6 +288,7 @@ $('#preview').onclick=()=>{
 }
 const names=[...race.defaultNames],colors=['ff9251','64e4ff']
 const coats={
+  'Starfire Kitsune':['#18084a','00bfd3','#780719'],
   'Sovereign Kitsune':['#fff2bd','#b95816','ffce42'],
   'Comet Kitsune':['#063559','#1594c8','76ffff'],
   'Nebula Kitsune':['#271049','#923dce','ff8fda'],
@@ -686,7 +687,194 @@ function decorateCollection(root,head,hip,{theme,species}){
     mesh(root,gem,shine,0,hip+.74,.6,.21,.43,.21)
   }
 }
+const plumeShapes=[],plumeMaterial=new T.MeshLambertMaterial({vertexColors:true})
+const plumeFur=[],plumeFurMaterial=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide})
+const foxMuzzle=new T.CylinderGeometry(.065,.26,.55,18)
+const foxEar=new T.ConeGeometry(.5,1,16)
+const guardHair=coatGeometry(950)
+const indigoHair=new T.MeshLambertMaterial({color:'#351969',vertexColors:true,side:T.DoubleSide})
+function tuft(part){
+  const hair=new T.Mesh(guardHair,indigoHair)
+  hair.name='coat'
+  part.add(hair)
+  return part
+}
+function plumeShape(high){
+  if(plumeShapes[high])return plumeShapes[high]
+  const curve=new T.CatmullRomCurve3([
+    new T.Vector3(),new T.Vector3(0,.31,-.38),
+    new T.Vector3(0,high?.73:.62,-.88),
+    new T.Vector3(.08,high?.42:.16,-1.43),
+    new T.Vector3(.12,high?.97:-.32,-1.92)
+  ])
+  const geo=new T.TubeGeometry(curve,32,1,16,false)
+  const pos=geo.attributes.position,colors=[]
+  const blue=new T.Color('#190741'),cyan=new T.Color('#02cde8'),white=new T.Color('#f4ffff')
+  for(let i=0;i<=32;i++){
+    const u=i/32,center=curve.getPointAt(u)
+    const radius=.008+.22*Math.sin(Math.PI*u)**.72+.095*Math.exp(-((u-.76)**2)/.014)
+    for(let j=0;j<=16;j++){
+      const n=i*17+j
+      const v=new T.Vector3().fromBufferAttribute(pos,n).lerp(center,1-radius)
+      pos.setXYZ(n,v.x,v.y,v.z)
+      // Stagger the color boundary into pointed tufts.
+      const edge=.53+(j%2?.055:-.045)+.025*Math.sin(j*Math.PI/4)
+      const color=blue.clone().lerp(cyan,T.MathUtils.smoothstep(u,edge-.02,edge+.02))
+      color.lerp(white,T.MathUtils.smoothstep(u,.77,1))
+      colors.push(color.r,color.g,color.b)
+    }
+  }
+  geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+  geo.computeVertexNormals()
+  // Lay tapered guard hairs along the curve, sharing geometry across all nine tails.
+  const vertices=[],shades=[],normals=[]
+  for(let i=13;i<20;i++)for(let j=0;j<16;j++){
+    const k=i*17+j
+    const a=new T.Vector3().fromBufferAttribute(pos,k)
+    const b=new T.Vector3().fromBufferAttribute(pos,k+1)
+    const normal=new T.Vector3().fromBufferAttribute(geo.attributes.normal,k)
+    const tangent=curve.getTangentAt(i/32)
+    const shade=new T.Color().fromBufferAttribute(geo.attributes.color,k)
+    for(let h=0;h<3;h++){
+      const base=a.clone().lerp(b,(h+.5)/3)
+      const length=(.042+.027*Math.sin(k*17+h*5))*Math.sin(Math.PI*i/32)
+      const tip=base.clone().addScaledVector(tangent,length).addScaledVector(normal,length*.44)
+      const edge=b.clone().sub(a).multiplyScalar(.06)
+      vertices.push(...base.clone().sub(edge).toArray(),...base.add(edge).toArray(),...tip.toArray())
+      for(const factor of [.86,.92,1.08]){
+        normals.push(...normal.toArray())
+        shades.push(...shade.clone().multiplyScalar(factor).toArray())
+      }
+    }
+  }
+  const hairs=new T.BufferGeometry()
+  hairs.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
+  hairs.setAttribute('normal',new T.Float32BufferAttribute(normals,3))
+  hairs.setAttribute('color',new T.Float32BufferAttribute(shades,3))
+  plumeFur[high]=hairs
+  return plumeShapes[high]=geo
+}
+const starfireLines=new Map()
+function starfireLine(parent,color,radius,points){
+  const key=JSON.stringify([radius,points])
+  if(!starfireLines.has(key)){
+    const curve=new T.CatmullRomCurve3(points.map(p=>new T.Vector3(...p)))
+    starfireLines.set(key,new T.TubeGeometry(curve,points.length*4,radius,7,false))
+  }
+  return mesh(parent,starfireLines.get(key),color,0,0,0,1)
+}
+function starfireModel(parent){
+  const root=group(parent,0,0,0),head=group(root,0,1.48,.84),legs=[],tails=[]
+  const [fur,cyan,red]=coats['Starfire Kitsune'],shadow='#0c0630'
+  const eyes=[],ears=[]
+  tuft(mesh(root,oval,shadow,0,.99,-.11,.73,.72,1.81))
+  tuft(mesh(root,oval,fur,0,1,-.58,.86,.79,.87))
+  const chest=tuft(mesh(root,oval,fur,0,1.08,.39,.92,1.04,1.13))
+  tuft(mesh(root,oval,fur,0,1.29,.6,.74,.84,.85)).rotation.x=.43
+  tuft(mesh(head,oval,fur,0,0,0,.8,.73,.89))
+  mesh(head,foxMuzzle,fur,0,-.128,.571,.98,1,.82).rotation.x=1.81
+  mesh(head,oval,shadow,0,-.236,.573,.265,.125,.49).rotation.x=.12
+  mesh(head,oval,'#089db3',0,-.18,.84,.163,.119,.113)
+  mesh(head,oval,'b4ffff',0,-.148,.881,.072,.02,.018)
+  mesh(head,gem,cyan,0,.19,.379,.105,.29,.095)
+  mesh(head,gem,cyan,0,.008,.439,.1,.11,.06)
+  mesh(root,oval,red,0,1.46,-.25,.82,.36,.91)
+  mesh(root,oval,'#ae081a',0,1.55,-.29,.61,.26,.66)
+  mesh(root,gem,red,0,.72,.94,.35,.28,.17)
+  for(const s of [-1,1]){
+    const cord=points=>starfireLine(root,red,.035,points.map(([x,y,z])=>[x*s,y,z]))
+    cord([[.39,.96,-.6],[.29,1.91,-.59],[.115,2.11,-.09],[.17,1.95,.48],[.29,1.47,.69]])
+    cord([[.02,.7,.94],[.53,.69,.78],[.64,1.14,.31],[.57,1.26,-.17],[.43,1.1,-.73],[.51,1.45,-1.03]])
+    cord([[.55,.91,.55],[.64,1.37,.39],[.56,1.59,.16]])
+    mesh(root,oval,red,s*.51,.86,-.11,.17,.22,.21)
+    mesh(root,cone,red,s*.53,.57,-.19,.15,.55,.13).rotation.x=2.77
+    const ear=group(head,s*.253,.241,-.056)
+    ears.push(ear)
+    mesh(ear,foxEar,'#191146',0,.18,0,.396,.64,.266)
+    mesh(ear,foxEar,cyan,0,.194,.064,.375,.59,.24)
+    mesh(ear,foxEar,shadow,0,.16,.092,.25,.425,.162)
+    mesh(head,oval,shadow,s*.042,-.182,.888,.04,.033,.02)
+    mesh(head,oval,'#251455',s*.092,-.194,.668,.15,.149,.245)
+    for(let i=0;i<3;i++){
+      tuft(mesh(root,oval,i===1?'#29145c':fur,s*(.31+i*.052),1.31-i*.112,.38,.25,.36,.74)).rotation.set(.34,0,-s*.41)
+      mesh(head,cone,i===1?cyan:fur,s*.35,.04-i*.105,-.08,.31,.58,.35).rotation.set(-1.64,0,-s*.52)
+      mesh(root,gem,cyan,s*.42,1.35-i*.14,.63-i*.085,.12,.07,.35).rotation.y=-s*.65
+    }
+    const stripe=points=>starfireLine(head,cyan,.018,points.map(([x,y,z])=>[s*x,y,z]))
+    stripe([[.04,.015,.462],[.13,-.044,.443],[.25,-.065,.397],[.354,.015,.269],[.395,.13,.12]])
+    stripe([[.023,.064,.438],[.144,.132,.41],[.251,.188,.279],[.33,.214,.154]])
+    stripe([[.051,-.067,.477],[.084,-.009,.468],[.177,.089,.418],[.32,.151,.301]])
+    stripe([[.1,-.106,.465],[.205,-.113,.402],[.33,-.04,.31]])
+    mesh(head,gem,cyan,s*.195,.015,.386,.39,.25,.11).rotation.z=s*.41
+    mesh(head,gem,cyan,s*.123,.25,.301,.084,.308,.105).rotation.z=s*.57
+    for(let i=0;i<3;i++){
+      mesh(root,gem,cyan,s*.524,1.27-i*.09,.56-i*.04,.06,.18,.044).rotation.x=.97
+    }
+    mesh(head,oval,shadow,s*.2,.022,.421,.238,.121,.043).rotation.z=s*.41
+    const eye=group(head,s*.2,.023,.444)
+    eye.rotation.z=s*.41
+    eyes.push(eye)
+    mesh(eye,oval,'ed1235',0,0,0,.174,.081,.038)
+    mesh(eye,oval,'240828',0,0,.02,.025,.074,.015)
+    mesh(eye,ball,'fff6cc',-.024,.018,.02,.019)
+    mesh(head,gem,cyan,s*.16,.212,.318,.075,.293,.09).rotation.z=s*.61
+    for(const z of [-.59,.52]){
+      const back=z<0,leg=group(root,s*(back?.33:.39),.95,z)
+      tuft(mesh(leg,oval,fur,0,-.16,0,back?.43:.37,.79,back?.56:.44))
+      mesh(leg,cone,shadow,0,-.31,-.19,.28,.6,.3).rotation.x=.99
+      const knee=group(leg,0,-.5,0),ankle=group(knee,0,-.5,0)
+      mesh(knee,oval,'#05bace',0,-.26,0,.156,.55,.184)
+      mesh(knee,oval,fur,0,-.039,0,.225,.38,.257)
+      mesh(ankle,oval,'#10bace',0,0,.06,.236,.16,.263).name='paw'
+      for(let i=-1;i<=1;i++){
+        mesh(ankle,oval,'#19cddd',i*.076,-.019,.166,.093,.117,.151)
+        mesh(ankle,foxEar,'96faff',i*.076,-.04,.253,.044,.105,.045).rotation.x=1.83
+      }
+      legs.push({leg,knee,ankle,back,side:s,phase:s*Math.sign(z)})
+    }
+  }
+  for(let i=-4;i<=4;i++){
+    const tail=new T.Mesh(plumeShape(1-Math.abs(i)%2),plumeMaterial)
+    const fringe=new T.Mesh(plumeFur[1-Math.abs(i)%2],plumeFurMaterial)
+    fringe.name='coat'
+    tail.add(fringe)
+    tail.rotation.y=i*.29
+    tail.scale.setScalar(1-Math.abs(i)*.012)
+    tail.position.set(-i*.045,1,-.7)
+    root.add(tail)
+    tails.push(tail)
+  }
+  return {root,head,legs,grounded:true,animate(t,moving){
+    const breath=Math.sin(t*2.6),stride=t*17
+    chest.scale.y=1.04+.026*breath
+    head.position.y=1.48+(moving?.035*Math.cos(stride*2):.019*breath)
+    head.rotation.x=.035*breath+(moving?.12:0)
+    for(const eye of eyes)eye.scale.y=1-.97*Math.max(0,Math.cos(t*1.73+2))**450
+    ears.forEach((ear,i)=>ear.rotation.z=(i?-1:1)*(.39+.18*Math.max(0,Math.sin(t*3+i))**16))
+    legs.forEach(({leg,knee,ankle,back,side,phase})=>{
+      // Solve two equal-length bones to keep the paw level through the stride.
+      const swing=moving?phase*Math.sin(stride):0
+      const lift=moving?.22*Math.max(0,phase*Math.cos(stride)):0
+      const forward=moving?.36*swing+(back?-.045:.045):back?-.23:.35
+      const spread=moving?0:back?.09:.27
+      const down=Math.hypot(.87-lift,spread)
+      leg.rotation.order='ZXY'
+      leg.rotation.z=side*Math.atan2(spread,.87-lift)
+      const bend=Math.acos(Math.min(1,Math.hypot(forward,down)))*(back?-1:1)
+      leg.rotation.x=-Math.atan2(forward,down)+bend
+      knee.rotation.x=-2*bend
+      ankle.rotation.x=-leg.rotation.x-knee.rotation.x
+      ankle.rotation.z=-leg.rotation.z
+    })
+    tails.forEach((tail,i)=>{
+      tail.rotation.y=(i-4)*.29+.044*Math.sin(3*t+i)
+      const tilt=[-.09,.12,-.11,.16,.03,.15,-.19,-.15,-.43][i]
+      tail.rotation.x=tilt+.08*Math.sin((moving?6:2)*t+i*.72)-(moving?.13:0)
+    })
+  }}
+}
 function animal(parent,kind,alternate=false){
+  if(kind==='Starfire Kitsune')return starfireModel(parent)
   alternate=alternate&&!!variants[kind]
   if(['Computer','AI','Fruit','Fire'].includes(kind))return mascot(parent,kind)
   if(kind==='Glitch')return glitchFox(parent,alternate)
@@ -854,7 +1042,7 @@ function dress(p,skin,alternate=false){
 }
 function animatePlayer(p,t,moving){
   p.model.animate(t,moving)
-  p.body.position.y=moving&&!p.model.robot?.085*Math.cos(t*16)**2:0
+  p.body.position.y=moving&&!p.model.robot&&!p.model.grounded?.085*Math.cos(t*16)**2:0
   const turn=p.heading-p.body.rotation.y
   const delta=Math.atan2(Math.sin(turn),Math.cos(turn))
   p.body.rotation.y+=delta*(1-Math.exp(-22*frameSeconds))
@@ -1106,9 +1294,14 @@ function setupSkinScreen(){
       const button=document.createElement('button'),canvas=document.createElement('canvas')
       canvas.width=320
       canvas.height=260
-      lens.position.set(5,name.endsWith('Kitsune')?8:3.2,6)
+      const zoom=name==='Starfire Kitsune'?1.24:1
+      lens.zoom=1/zoom
+      lens.updateProjectionMatrix()
+      lens.position.set(name==='Starfire Kitsune'?-5:5,name==='Starfire Kitsune'?4.6:name.endsWith('Kitsune')?8:3.2,6)
       lens.lookAt(0,.85,0)
+      if(name==='Starfire Kitsune')lens.translateX(-.57).translateY(.37)
       const model=animal(stage,name,alt)
+      if(name==='Starfire Kitsune')model.animate(0,false)
       renderer.render(stage,lens)
       canvas.getContext('2d').drawImage(renderer.domElement,0,size.y-260,320,260,0,0,320,260)
       stage.remove(model.root)
@@ -1155,7 +1348,7 @@ function setupSkinScreen(){
     $('#skinMode').textContent=link.querySelector('b').textContent+' · '+level
     const run=loadRun(target.slice(1),0)
     $('#skinMode').textContent+=' · '+run.health+' HP · No healing'
-    if(race.aiSpeed[level])$('#skinMode').textContent+=' · −'+race.touchDamage+' HP per AI touch'
+    if(race.aiSpeed[level])$('#skinMode').textContent+=' · −'+race.touchDamage+' HP per AI touch unless immune'
     if(race.bonusLevels[level])$('#skinMode').textContent=race.bonusLevels[level].name+' · '+race.bonusLevels[level].rule+' in '+race.bonusLevels[level].seconds+'s'
     $('#playSkin').textContent=target==='#multi'?'Join lobby →':'Start race →'
     shop.setAttribute('aria-pressed','false')
@@ -1341,10 +1534,10 @@ function grassBlades(){
   return geo
 }
 // Short tapered strands on the coat follow the animated body parts.
-function coatGeometry(){
+function coatGeometry(count=6200){
   const positions=[],normals=[],colors=[]
   const n=new T.Vector3(),side=new T.Vector3(),base=new T.Vector3()
-  for(let i=0;i<6200;i++){
+  for(let i=0;i<count;i++){
     n.randomDirection()
     base.copy(n).multiplyScalar(.494)
     side.set(n.z,0,-n.x).normalize().multiplyScalar(rand(.003,.011))
@@ -1366,8 +1559,8 @@ let strands
 const furMaterials=new Map()
 function detailHero(model,kind,alternate){
   const palette=alternate&&variants[kind]?variants[kind].slice(1):coats[kind]
-  if(!model.head||model.human)return
-  const canine=kind==='Fox'||kind==='Wolf'||kind.endsWith('Kitsune')
+  if(!model.head||model.human||model.grounded)return
+  const canine=kind!=='Starfire Kitsune'&&(kind==='Fox'||kind==='Wolf'||kind.endsWith('Kitsune'))
   if(canine){
     model.head.scale.set(.76,.78,1.04)
     model.head.position.set(0,1.02,.73)
@@ -1553,7 +1746,7 @@ function drawPassage(now){
   }
   runner.position.z=z
   model.animate(t,true)
-  if(!model.robot)model.root.position.y=.085*Math.cos(t*16)**2
+  if(!model.robot&&!model.grounded)model.root.position.y=.085*Math.cos(t*16)**2
   lens.aspect=innerWidth/innerHeight
   lens.updateProjectionMatrix()
   const scale=Math.max(1,.88/lens.aspect)

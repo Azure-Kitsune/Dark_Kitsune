@@ -11,6 +11,7 @@ const race = {
     p.touching=new Set()
   },
   checkContact(p,bots,position=p){
+    if(p.skin==='Starfire Kitsune')return 0
     const before=p.health
     for(const bot of bots){
       const distance=Math.hypot(position.x-bot.x,position.z-bot.z)
@@ -33,6 +34,7 @@ const race = {
     'Nebula Kitsune':'Collect fruit from 50% farther away'
   },
   abilities:{
+    'Starfire Kitsune':'2× speed and reach · 3× fruit points · Immune to AI damage · Carry up to 75 extra points',
     Fox:'+3 points per fruit',
     Kitsune:'Collect fruit from 35% farther away',
     'Azure Kitsune':'+30% speed for 2 seconds after each fruit',
@@ -60,6 +62,7 @@ const race = {
     'Mutated Kitsune':'Every 3rd fruit boosts speed and reach by 30% for 2s'
   },
   prices:{
+    'Starfire Kitsune':15000,
     'Mint Fox':15,'Storm Wolf':35,'Solar Kitsune':65,'Royal Kitsune':100,'Mutated Kitsune':500,
     'alt:Fox':1,'alt:Rabbit':2,'alt:Panda':3,'alt:Wolf':5,'alt:Mare':6,'alt:Tiger':8,
     'alt:Kitsune':10,'alt:Panther':12,'alt:Mint Fox':15,'alt:Cheetah':18,'alt:Glitch':20,
@@ -109,6 +112,7 @@ const race = {
       case 'Storm Wolf': if(boosted)bonus=.4; break
       case 'Mare': bonus=.15; break
       case 'Comet Kitsune': bonus=.25; break
+      case 'Starfire Kitsune': bonus=1; break
       case 'Wolf': bonus=.03*(p.level-1); break
       case 'Fire': if(p.score>=25*p.level)bonus=.3; break
       case 'Panther': if(diagonal)bonus=.25; break
@@ -122,6 +126,7 @@ const race = {
     return this.playerSpeed*(1+bonus)
   },
   reach(p){
+    if(p.skin==='Starfire Kitsune')return 1.12*2
     if(p.skin==='Nebula Kitsune')return 1.12*1.5
     if(p.skin==='Mutated Kitsune'&&p.boost>0)return 1.12*1.3
     if(p.skin==='Solar Kitsune')return 1.12*1.2
@@ -144,6 +149,7 @@ const race = {
     let bonus=0
     switch(this.collectionSkins[p.skin]?.ability??p.skin){
       case 'Fox': bonus=3; break
+      case 'Starfire Kitsune': bonus=points*2; break
       case 'Sovereign Kitsune': bonus=10; break
       case 'Mint Fox': if(type<=1)bonus=6; break
       case 'Storm Wolf': p.boost=1; break
@@ -178,7 +184,8 @@ const race = {
     if(p.score<goal)return false
     if(p.level===10)return true
     p.level++
-    p.score=p.skin==='Dark Kitsune'?Math.min(40,p.score-goal):0
+    const carry=p.skin==='Starfire Kitsune'?75:p.skin==='Dark Kitsune'?40:0
+    p.score=Math.min(carry,p.score-goal)
     return false
   },
   durations: {Easy:600000, OK:300000, Extreme:180000, Hacker:180000, Impossible:120000, 'Nearly Impossible':60000},

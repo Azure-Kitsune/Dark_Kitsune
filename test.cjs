@@ -181,7 +181,15 @@ for(const [skin,{ability,theme}] of Object.entries(race.collectionSkins)){
   near(race.speed(player,.01,0,6,false),race.speed(base,.01,0,6,false))
   near(race.reach(player),race.reach(base))
 }
-assert.equal(Object.keys(race.prices).length,123)
+assert.equal(Object.keys(race.prices).length,124)
+const starfire=racer('Starfire Kitsune')
+assert.equal(race.prices[starfire.skin],15000)
+assert.equal(race.speed(starfire,.01,0,0,false),2*race.playerSpeed)
+assert.equal(race.reach(starfire),2.24)
+race.resetHealth(starfire,250)
+assert.equal(race.checkContact(starfire,[{x:0,z:0}],{x:0,z:0}),0)
+race.pickup(starfire,4,50)
+assert.deepEqual([starfire.lastGain,starfire.level,starfire.score,starfire.health],[150,2,75,250])
 const capped={coins:14998,owned:[]}
 assert.equal(race.creditTokens(capped,12),2)
 assert.equal(race.creditTokens(capped,100),0)
