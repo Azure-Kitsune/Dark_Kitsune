@@ -9,6 +9,10 @@ const server=require('./server.cjs')
 const assert=require('node:assert/strict')
 const race=require('./race.js')
 const fruits=require('./fruits.js')
+assert.equal(race.bonusTarget('Rush',0),null)
+assert.equal(race.bonusTarget('Hunt',7),fruits.tiers.indexOf('God'))
+assert.deepEqual(Array.from({length:12},(_,i)=>race.bonusTarget('Rainbow',i)),[0,1,2,3,4,5,0,1,2,3,4,5])
+assert.equal(Object.keys(race.durations).length,5)
 for(const factor of [.5,1.25,1.5,1.75]){
   const counts=fruits.chances.map(()=>0)
   for(let i=0;i<100000;i++)counts[fruits.roll((i+.5)/100000,'Impossible',factor)]++
@@ -150,7 +154,31 @@ assert.equal(race.creditTokens(vaultWallet,fruits.coins[fruits.vault],true),1000
 assert.equal(vaultWallet.coins,115000)
 assert.equal(race.creditTokens(vaultWallet,1),0)
 assert.equal(Object.keys(race.abilities).filter(s=>race.owns({owned:[]},s)).length,20)
-assert.equal(Object.keys(race.prices).length,23)
+assert.equal(Object.keys(race.collectionSkins).length,100)
+for(const [skin,{ability,theme}] of Object.entries(race.collectionSkins)){
+  assert.equal(race.owns({owned:[]},skin),false)
+  assert.equal(race.prices[skin],100)
+  assert.ok(race.abilities[skin].includes(race.abilities[ability]))
+  assert.ok(race.abilities[skin].includes(race.themeAbilities[theme]))
+  const player={skin,level:9,score:0}
+  race.resetAbility(player)
+  const base={...player,skin:ability}
+  const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-8,skin)
+  for(const type of [0,1,2,0,0,0]){
+    for(const actor of [player,base])race.pickup(actor,type,fruits.points[type])
+    const count=player.fruitCount
+    const scores={Blossom:12,Orchard:count>=2?14:0,Amethyst:count>=3?40:count===2?20:0,Honeycomb:count===6?30:0,Stardust:9*Math.min(count-1,2)}
+    assert.equal(player.score-base.score,scores[theme]||0,skin)
+    const speeds={Inferno:count>=3?.35:0,Lagoon:.3,Circuit:count>=4?.55:0}
+    near(race.speed(player,.01,0,0,true)-race.speed(base,.01,0,0,true),race.playerSpeed*(speeds[theme]||0))
+    near(race.reach(player)-race.reach(base),1.12*(theme==='Glacier'?.45:theme==='Eclipse'?.3:0))
+  }
+  race.speed(player,4,0,6,false)
+  player.level=base.level=10
+  near(race.speed(player,.01,0,6,false),race.speed(base,.01,0,6,false))
+  near(race.reach(player),race.reach(base))
+}
+assert.equal(Object.keys(race.prices).length,123)
 const capped={coins:14998,owned:[]}
 assert.equal(race.creditTokens(capped,12),2)
 assert.equal(race.creditTokens(capped,100),0)
@@ -187,7 +215,7 @@ assert.equal(race.reach(mutant),1.12*1.3)
 assert.equal(race.speed(mutant,2,0,0,false),13)
 assert.equal(race.reach(mutant),1.12)
 assert.equal(race.speed(mutant,0,0,0,false),10)
-console.log('All 25 skin abilities, coin rewards and purchases passed')
+console.log('Skin abilities, 100 collection skins, coin rewards and purchases passed')
 assert.deepEqual(Object.values(race.durations).map(ms=>race.clock(ms)),['10:00','05:00','03:00','03:00','02:00'])
 assert.equal(race.durations.Impossible,120000)
 assert.equal(race.thieves('Impossible').length,2)
@@ -247,7 +275,7 @@ server.listen(0,'127.0.0.1',async()=>{
     return (await fetch(url+'/play',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(msg)})).json()
   }
   try{
-    const skins=['Computer','AI','Fruit','Fire','Glitch','Wolf','Kitsune','Solar Kitsune','Royal Kitsune','Mutated Kitsune']
+    const skins=['Computer','AI','Fruit','Fire','Glitch','Glacier Stag','Circuit Lynx','Solar Kitsune','Royal Kitsune','Mutated Kitsune']
     const clients=await Promise.all(skins.map(skin=>play({join:true,skin,alternate:skin==='Glitch'})))
     assert.equal(new Set(clients.map(c=>c.id)).size,10)
     assert.match((await play({join:true})).error,/full/)

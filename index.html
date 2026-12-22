@@ -60,7 +60,11 @@ dialog[data-end=true] #restart{background:#ffac88;color:#11192e}
 .room [data-rank="1"] td:first-child{color:#ffda69}
 .room [data-rank="2"] td:first-child{color:#d2e3ff}
 .room [data-rank="3"] td:first-child{color:#ffac88}
-#choices{position:fixed;inset:0;background:linear-gradient(#080e21aa,#080e21dd);display:grid;place-content:center;text-align:center;overflow:auto;padding:20px}
+#choices{position:fixed;inset:0;background:linear-gradient(#080e21aa,#080e21dd);display:grid;place-content:safe center;text-align:center;overflow:auto;padding:20px}
+#bonusLevels{display:flex;justify-content:center;gap:8px;flex-wrap:wrap}
+#bonusLevels a{background:#16203d;color:#ffdf88;border:1px solid #977951;border-radius:12px;padding:10px 14px;text-decoration:none}
+#bonusLevels a:hover,#bonusLevels a:focus-visible{background:#34436b}
+#bonusLevels small{display:block;color:#cfdaef;margin-top:4px}
 #choices[hidden],body.picking> :is(header,section,footer,#hint){display:none}
 #choices h1{font-size:clamp(30px,6vw,78px);letter-spacing:-.045em}
 #choices p{letter-spacing:3px;text-transform:uppercase;font-size:12px;color:#cfdaef}
@@ -111,12 +115,14 @@ nav #music{max-width:25vw;padding:9px 4px;color:#6be5fc}
 #wardrobe button{min-width:0;padding:4px 3px 10px;background:#10182e;font-size:clamp(11px,1.3vw,14px)}
 #wardrobe canvas{position:static;z-index:auto;display:block;width:100%;max-width:166px;margin:auto;border-radius:12px}
 #wardrobe button:hover{border-color:white}
+#wardrobe button span strong{color:#96eadd}
 #wardrobe button span{display:block;margin:6px 5px 0;color:#bfcce5;font:400 12px/1.35 'Segoe UI',sans-serif;min-height:2.7em}
 #skins [aria-pressed=true]{border-color:var(--player);box-shadow:inset 0 0 0 1px var(--player);color:var(--player)}
 #raceTip{margin:12px auto;color:#d6dfee;font-size:13px;line-height:1.6}
 #skinActions{position:sticky;bottom:0;display:flex;justify-content:center;gap:12px;padding:10px;background:#080e21ec;width:fit-content;margin:auto;border-radius:20px}
 #playSkin{background:#ffac88;color:#10182e}
 #shopTools{display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:center;margin:12px 0 6px}
+#collection{background:#10182e;color:#ffe2a0;border:1px solid #997b59;padding:10px;border-radius:12px;font:inherit}
 #balance,#wardrobe b,#shopMessage{color:#ffdb75}
 .coinBadge{display:inline-flex;align-items:center;gap:6px;color:#ffdb75;background:#342714;padding:4px 9px;border:1px solid #a88036;border-radius:20px;font-size:13px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .coinBadge::before{width:2.15em;height:2.15em}
@@ -170,6 +176,8 @@ body.replaying :is(header,#hud,#hint,footer,#raceNotice){display:none}
 <a href="#duo" style="--accent:#6be5fc"><small>02 / SHARED KEYBOARD</small><b>Two Players</b><span>WASD vs. arrow keys</span></a>
 <a href="#multi" style="--accent:#dea0ff"><small>03 / LOCAL NETWORK</small><b>Multiplayer</b><span>2–10 players on Wi-Fi</span></a>
 </div>
+<p>Solo bonus levels</p>
+<div id="bonusLevels"></div>
 <div id="hostHelp" role="status"></div>
 </main>
 <div id="skins" hidden>
@@ -181,7 +189,9 @@ body.replaying :is(header,#hud,#hint,footer,#raceNotice){display:none}
 <label>P2 name <input maxlength="16" placeholder="Frost" autocomplete="off" spellcheck="false"></label>
 </div>
 <div id="skinPlayers" role="group" aria-label="Choose player"><button></button> <button></button></div>
-<div id="shopTools"><strong class="coinBadge" id="balance"></strong><button id="variantToggle" aria-pressed="false">Animal variants</button><button id="shopToggle" aria-pressed="false">Skin shop</button></div>
+<div id="shopTools"><strong class="coinBadge" id="balance"></strong>
+<label>Collection <select id="collection"><option value="">Original</option><optgroup label="100 Kitsune Tokens per skin"></optgroup></select></label>
+<button id="variantToggle" aria-pressed="false">Animal variants</button><button id="shopToggle" aria-pressed="false">Skin shop</button></div>
 <div id="rewardList"></div>
 <div id="wardrobe" role="group" aria-label="Skins"></div>
 <div id="skinActions"><span id="shopMessage" role="status"></span><button id="buySkin" hidden></button><button id="skinBack">← Back</button><button id="playSkin">Start race →</button></div>

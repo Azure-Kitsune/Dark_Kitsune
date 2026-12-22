@@ -102,7 +102,7 @@ const race = {
     const boosted=p.boost>0
     p.boost=Math.max(0,p.boost-dt)
     let bonus=0
-    switch(p.skin){
+    switch(this.collectionSkins[p.skin]?.ability??p.skin){
       case 'Mutated Kitsune':
       case 'Azure Kitsune': if(boosted)bonus=.3; break
       case 'Cheetah': if(boosted)bonus=.5; break
@@ -115,14 +115,22 @@ const race = {
       case 'VEX IQ Robot': if(!diagonal)bonus=.20; break
       case 'Rabbit': if(Math.abs(x)>=11||Math.abs(z)>=5)bonus=.35; break
     }
+    const theme=this.collectionSkins[p.skin]?.theme
+    if(theme==='Lagoon'&&Math.abs(z)<=2)bonus+=.3
+    if(theme==='Inferno'&&boosted)bonus+=.35
+    if(theme==='Circuit'&&boosted)bonus+=.55
     return this.playerSpeed*(1+bonus)
   },
   reach(p){
     if(p.skin==='Nebula Kitsune')return 1.12*1.5
     if(p.skin==='Mutated Kitsune'&&p.boost>0)return 1.12*1.3
     if(p.skin==='Solar Kitsune')return 1.12*1.2
-    if(p.skin==='AI')return 1.12*(1+.05*(p.level-1))
-    return 1.12*(p.skin==='Kitsune'?1.35:1)
+    const skin=this.collectionSkins[p.skin]
+    const ability=skin?.ability??p.skin
+    let multiplier=ability==='AI'?1+.05*(p.level-1):ability==='Kitsune'?1.35:1
+    if(skin?.theme==='Glacier'&&p.boost>0)multiplier+=.45
+    if(skin?.theme==='Eclipse'&&p.level%2===1)multiplier+=.3
+    return 1.12*multiplier
   },
   pickup(p,type,points){
     p.fruitCount++
@@ -134,7 +142,7 @@ const race = {
       return true
     }
     let bonus=0
-    switch(p.skin){
+    switch(this.collectionSkins[p.skin]?.ability??p.skin){
       case 'Fox': bonus=3; break
       case 'Sovereign Kitsune': bonus=10; break
       case 'Mint Fox': if(type<=1)bonus=6; break
@@ -152,6 +160,16 @@ const race = {
       case 'Rainbow Kitsune': if(p.lastFruit!==null&&p.lastFruit!==type)bonus=6; break
       case 'Tiger': if(p.fruitCount%4===0)bonus=15; break
       case 'Panda': if(type===0)bonus=10; break
+    }
+    switch(this.collectionSkins[p.skin]?.theme){
+      case 'Inferno': if(type>=2)p.boost=2; break
+      case 'Glacier': if(type===0)p.boost=3; break
+      case 'Blossom': if(p.score===0)bonus+=12; break
+      case 'Orchard': if(p.lastFruit===0&&type>0)bonus+=14; break
+      case 'Amethyst': if(type<=6&&p.lastFruit!==null&&type===p.lastFruit+1)bonus+=20; break
+      case 'Honeycomb': if(p.fruitCount%6===0)bonus+=30; break
+      case 'Circuit': if(p.fruitCount%4===0)p.boost=1.5; break
+      case 'Stardust': if(type>0)bonus+=p.level; break
     }
     p.lastFruit=type
     const goal=p.level*50
@@ -240,6 +258,50 @@ const race = {
   },
   winner(players){
     return [...players].find(p=>p.health>0&&this.rounds(p)===10)?.id??null
+  }
+}
+race.bonusLevels={
+  Rush:{name:'Fruit Rush',seconds:30,goal:24,reward:20,rule:'Grab any 24 fruits at double speed'},
+  Hunt:{name:'Crown Hunt',seconds:40,goal:8,reward:30,rule:'Collect 8 golden God fruits'},
+  Rainbow:{name:'Rainbow Relay',seconds:45,goal:12,reward:40,rule:'Follow the target color for 12 pickups'}
+}
+race.bonusTarget=function(level,count){
+  if(level==='Hunt')return 5
+  if(level==='Rainbow')return count%6
+  return null
+}
+race.collections={
+  Inferno:['#ce3926','#ffe18a','#531838','ff8430'],
+  Glacier:['#81d9ff','#ecffff','#203477','96ffff'],
+  Blossom:['#fa8bb2','#fff1e6','#732454','ffdaeb'],
+  Eclipse:['#352b52','#ac89db','#170f32','ffcb4d'],
+  Lagoon:['#12839f','#a6fff4','#13315c','54ffe9'],
+  Orchard:['#699641','#fff2ac','#334128','c2ff66'],
+  Amethyst:['#8740ca','#efc4ff','#331768','fa87ff'],
+  Honeycomb:['#f5af34','#fff2ba','#523521','ffde56'],
+  Circuit:['#243546','#42e6b3','#101522','00ff9d'],
+  Stardust:['#454bab','#c2dcff','#281948','fff7ba']
+}
+race.themeAbilities={
+  Inferno:'Epic or better gives +35% speed for 2s',
+  Glacier:'Common fruit gives +45% reach for 3s',
+  Blossom:'+12 points on the first fruit of each level',
+  Eclipse:'+30% reach on odd levels',
+  Lagoon:'+30% speed in the center lane (within 2 units of midfield)',
+  Orchard:'+14 points for Rare or better right after Common',
+  Amethyst:'+20 points for climbing exactly one tier, up to Haker',
+  Honeycomb:'+30 points every sixth fruit',
+  Circuit:'+55% speed for 1.5s every fourth fruit',
+  Stardust:'+1 point per level on Rare or better'
+}
+race.collectionSkins=Object.create(null)
+for(const theme of Object.keys(race.collections)){
+  for(const species of ['Fox','Wolf','Kitsune','Tiger','Panther','Rabbit','Panda','Mare','Lynx','Stag']){
+    const name=theme+' '+species
+    const ability=species==='Lynx'?'Fruit':species==='Stag'?'AI':species
+    race.collectionSkins[name]={theme,species,ability}
+    race.prices[name]=100
+    race.abilities[name]=race.abilities[ability]+' · '+race.themeAbilities[theme]
   }
 }
 if(typeof module!=='undefined')module.exports=race
