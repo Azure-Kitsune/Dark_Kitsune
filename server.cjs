@@ -12,6 +12,7 @@ const room=new Map(), fruit=[]
 const skins=new Set(Object.keys(race.abilities))
 let difficulty='Easy'
 let bots=[]
+let aiPaused=false
 let endsAt=0,finalTime=0
 let phase='waiting',winner=null,deadline=0,serial=0
 let autoNext
@@ -24,7 +25,9 @@ function countdown(level){
   }
   bots=race.thieves(level)
   phase='countdown'
-  deadline=Date.now()+3000
+  const transition=[...room.values()].some(p=>p.nextGate===level)
+  for(const p of room.values())delete p.nextGate
+  deadline=Date.now()+(transition?14000:3000)
 }
 const rand=(a,b)=>a+Math.random()*(b-a)
 function spawn(type){
@@ -43,6 +46,7 @@ function place(p){
   Object.assign(p,{x:5*(p.id%5-2),z:p.id<5?-3:3,level:1,score:0,angle:0,moving:false,dx:0,dz:0})
 }
 function reset(keepProgress=false){
+  aiPaused=false
   rareBoost=false
   autoNext=undefined
   for(const p of room.values()){
@@ -106,6 +110,7 @@ function tick(){
     if(finished){
       p.completed.add(difficulty)
       if(type===fruitRules.tydzy)autoNext=race.afterTydzy(difficulty,p.completed)
+      p.nextGate=autoNext||Object.keys(race.durations).find(level=>!p.completed.has(level))
       finalTime=endsAt-now
       winner=p.id
       phase='finished'
@@ -113,6 +118,7 @@ function tick(){
       return
     }
   }
+  if(aiPaused)return
   race.hunt(bots,fruit,.025,room.values(),item=>{
     fruit.splice(fruit.indexOf(item),1)
     spawn(fruitRules.roll(Math.random(),difficulty,rareBoost))
@@ -162,7 +168,10 @@ const server=http.createServer((req,res)=>{
       if(command==='unlock')return send({ok:true})
       const owner=room.get(key)
       if(!owner)return send({error:'Join the room first.'})
-      if(command==='boost'){
+      if(command==='pauseAI'){
+        if(typeof value!=='boolean'||phase==='finished')return send({error:'Choose AI behavior before or during a race.'})
+        aiPaused=value
+      }else if(command==='boost'){
         if(![false,true,.5,1,1.25,1.5,1.75].includes(value)||phase==='finished')return send({error:'Choose a valid rarity before or during a race.'})
         rareBoost=value===1?false:value
       }else if(command==='gift'){
@@ -230,7 +239,7 @@ const server=http.createServer((req,res)=>{
     p.dz=Math.sign(Number(msg.dz)||0)
     const players=[...room.values()].map(({id,seat,name,x,z,level,score,angle,moving,skin,alternate,health})=>({id,seat,name,x,z,level,score,angle,moving,skin,alternate,health}))
     const remaining=phase==='playing'?Math.max(0,endsAt-Date.now()):phase==='finished'?finalTime:race.durations[difficulty]
-    send({key,id:p.id,gift:p.gifts[0],coinsEarned:p.coinsEarned,highlight:p.highlight,bots,phase,winner,difficulty,rareBoost,autoNext,remaining,seconds:Math.ceil((deadline-Date.now())/1000),players,fruit})
+    send({key,id:p.id,gift:p.gifts[0],coinsEarned:p.coinsEarned,highlight:p.highlight,bots,aiPaused,phase,winner,difficulty,rareBoost,autoNext,remaining,seconds:Math.ceil((deadline-Date.now())/1000),players,fruit})
   })
 })
 server.on('listening',()=>{

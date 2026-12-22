@@ -58,6 +58,7 @@
   function display(s){
     receiveGift(s.gift)
     showFruitGuide(s.difficulty,s.rareBoost)
+    setAIPaused(!!s.aiPaused)
     const earned=BigInt(s.coinsEarned)
     if(earned>credited){
       earnCoins(0,earned-credited)

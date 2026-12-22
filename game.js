@@ -1099,6 +1099,14 @@ function setupSkinScreen(){
   $('#playSkin').onclick=()=>location.hash=destination.hash
 }
 let bots=[]
+let aiPaused=false
+function setAIPaused(paused){
+  if(aiPaused===paused)return
+  aiPaused=paused
+  const button=$('#pauseAI')
+  button.textContent=paused?'Resume AI':'Pause AI'
+  button.setAttribute('aria-pressed',String(paused))
+}
 colors.push('47184e','47184e')
 const thieves=[10,11].map(id=>{
   const model=fox(id)
@@ -1113,13 +1121,13 @@ function drawThieves(states,t){
     g.visible=!!bot
     if(!bot)return
     g.position.set(bot.x,0,bot.z)
-    thieves[i].model.animate(t,!bot.wait)
+    thieves[i].model.animate(t,!aiPaused&&!bot.wait)
     body.rotation.y=bot.angle
-    body.position.y=bot.wait?0:.14*Math.abs(Math.sin(t*14))
+    body.position.y=aiPaused||bot.wait?0:.14*Math.abs(Math.sin(t*14))
   })
 }
 function stolenText(states){
-  return 'AI level '+states[0].level+' · Stolen fruit: '+states.reduce((sum,b)=>sum+b.stolen,0)
+  return (aiPaused?'AI paused':'AI level '+states[0].level)+' · Stolen fruit: '+states.reduce((sum,b)=>sum+b.stolen,0)
 }
 const {tiers,points,tints}=fruitRules
 const best=points.indexOf(Math.max(...points.slice(0,fruitRules.tydzy)))
@@ -1357,9 +1365,10 @@ function replayLens(){
 }
 const clipUI=$('#highlight')
 let passage=null
-const hallExit=15
+const hallExit=39
+const previewHall=location.hash==='#solo/OK/hallway'
 function difficultyGate(p,from,to){
-  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return
+  if(!previewHall&&matchMedia('(prefers-reduced-motion: reduce)').matches)return
   const world=new T.Scene(),lens=new T.PerspectiveCamera(41,1,.1,80)
   world.background=new T.Color(0xffdfae)
   world.fog=new T.Fog(0xffdfae,12,38)
@@ -1425,7 +1434,7 @@ function difficultyGate(p,from,to){
   const model=animal(runner,p.skin,p.alternate)
   passage={world,lens,runner,model,hinges,start:performance.now()}
   document.body.classList.add('replaying')
-  clipUI.querySelector('small').textContent=from.toUpperCase()+' CLEARED'
+  clipUI.querySelector('small').textContent=previewHall?'HALLWAY PREVIEW':from.toUpperCase()+' CLEARED'
   clipUI.querySelector('strong').textContent='Entering '+to
   clipUI.querySelector('output').textContent=names[p.id]+' · '+(p.alternate?variants[p.skin][0]:p.skin)
   clipUI.querySelector('progress').value=0
@@ -1440,7 +1449,7 @@ function closePassage(){
 function drawPassage(now){
   const {world,lens,runner,model,hinges,start}=passage
   const distance=hallExit+15
-  const t=Math.max(0,(now-start)/1000),u=Math.min(1,t/(lan?2.85:distance/4))
+  const t=Math.max(0,(now-start)/1000),u=Math.min(1,t*4/distance)
   if(u===1){closePassage();return}
   const z=-9+distance*u
   for(const {hinge,side,at} of hinges){
@@ -1759,6 +1768,7 @@ let nextDifficulty
 function menu(winner,loss,tydzy=false){
   won=!!(winner||loss)
   if(won&&!lan)showFruitGuide(difficulty)
+  if(won&&!lan)setAIPaused(false)
   if(started)remaining=Math.max(0,endsAt-performance.now())
   keys.clear()
   raceNotice('')
@@ -1861,7 +1871,7 @@ function step(dt,t){
       if(won)return
     }
   }
-  if(started&&bots.length){
+  if(started&&bots.length&&!aiPaused){
     race.hunt(bots,fruits,dt,active,replaceFruit)
     const eliminated=[]
     for(const p of active){
@@ -1884,12 +1894,16 @@ function step(dt,t){
       if(active.every(p=>!p.health))menu(null,active.length===1?'You ran out of health.':'Both players ran out of health.')
       else raceNotice(names[eliminated[0].id]+' · Good luck next time!\n'+roundCount(eliminated[0]))
     }
+  }
+  if(started&&bots.length){
     drawThieves(bots,t)
     $('#hint').textContent=stolenText(bots)
   }
 }
 if(!lan)reset()
-if(!lan&&!picking){
+if(previewHall){
+  difficultyGate(active[0],'Easy',difficulty)
+}else if(!lan&&!picking){
   // Consume the transition once, even if the player chose a different round.
   const key='kitsune-gate-'+mode
   let gate
@@ -2046,6 +2060,13 @@ if(!picking&&['localhost','127.0.0.1','[::1]'].includes(location.hostname)){
     if(command==='end'&&!confirm('End this round for everyone and return to the lobby?'))return
     button.disabled=true
     try{
+      if(command==='pauseAI'){
+        const paused=!aiPaused
+        await request(lan?command:'unlock',paused)
+        if(!lan)setAIPaused(paused)
+        status.textContent=paused?'AI paused until resumed or the round ends.':'AI resumed.'
+        return
+      }
       if(command==='boost'){
         await request(lan?'boost':'unlock',value)
         if(!lan)showFruitGuide(difficulty,value===1?false:value)

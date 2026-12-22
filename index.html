@@ -220,6 +220,8 @@ body.replaying :is(header,#hud,#hint,footer,#raceNotice){display:none}
     <div><input type="password" placeholder="Owner code" aria-label="Owner code" autocomplete="off" required><button>Unlock</button></div>
   </form>
   <section id="ownerActions" hidden>
+    <div><button id="pauseAI" data-action="pauseAI" aria-pressed="false">Pause AI</button></div>
+    <p>Freeze thieves and stop contact damage for everyone. Players and the timer keep going.</p>
     <label for="rareBoost">Fruit rarity · <span id="activeRarity">Normal</span></label>
     <div><select id="rareBoost">
       <option value="0.5">Half odds</option>
