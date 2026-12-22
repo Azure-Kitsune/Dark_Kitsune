@@ -27,6 +27,11 @@ const race = {
     if(typeof value!=='string')return ''
     return value.replace(/[\p{Cc}\u202a-\u202e\u2066-\u2069]/gu,'').trim().replace(/\s+/g,' ').slice(0,16).replace(/[\uD800-\uDBFF]$/,'').trim()
   },
+  ownerSkins:{
+    'Sovereign Kitsune':'+10 points per scoring fruit',
+    'Comet Kitsune':'+25% running speed',
+    'Nebula Kitsune':'Collect fruit from 50% farther away'
+  },
   abilities:{
     Fox:'+3 points per fruit',
     Kitsune:'Collect fruit from 35% farther away',
@@ -61,13 +66,30 @@ const race = {
     'alt:Azure Kitsune':25,'alt:Dark Kitsune':30,'alt:Storm Wolf':35,'alt:Rainbow Kitsune':50,
     'alt:Solar Kitsune':65,'alt:Royal Kitsune':100,'alt:Mutated Kitsune':500
   },
+  tokenLimit:15000,
+  // Keep existing numeric saves compatible and store very large balances exactly.
+  tokenValue(total){
+    return total<=Number.MAX_SAFE_INTEGER?Number(total):total.toString()
+  },
+  creditTokens(wallet,amount,admin=false){
+    const before=BigInt(wallet.coins)
+    let added=BigInt(amount)
+    if(added<=0n)return 0
+    if(!admin){
+      const room=BigInt(this.tokenLimit)-before
+      if(room<=0n)return 0
+      if(added>room)added=room
+    }
+    wallet.coins=this.tokenValue(before+added)
+    return this.tokenValue(added)
+  },
   owns(wallet,skin){
     return Object.hasOwn(this.prices,skin)?wallet.owned.includes(skin):Object.hasOwn(this.abilities,skin)
   },
   buy(wallet,skin){
     const price=this.prices[skin]
     if(!Object.hasOwn(this.prices,skin)||this.owns(wallet,skin)||wallet.coins<price)return false
-    wallet.coins-=price
+    wallet.coins=this.tokenValue(BigInt(wallet.coins)-BigInt(price))
     wallet.owned.push(skin)
     return true
   },
@@ -86,6 +108,7 @@ const race = {
       case 'Cheetah': if(boosted)bonus=.5; break
       case 'Storm Wolf': if(boosted)bonus=.4; break
       case 'Mare': bonus=.15; break
+      case 'Comet Kitsune': bonus=.25; break
       case 'Wolf': bonus=.03*(p.level-1); break
       case 'Fire': if(p.score>=25*p.level)bonus=.3; break
       case 'Panther': if(diagonal)bonus=.25; break
@@ -95,6 +118,7 @@ const race = {
     return this.playerSpeed*(1+bonus)
   },
   reach(p){
+    if(p.skin==='Nebula Kitsune')return 1.12*1.5
     if(p.skin==='Mutated Kitsune'&&p.boost>0)return 1.12*1.3
     if(p.skin==='Solar Kitsune')return 1.12*1.2
     if(p.skin==='AI')return 1.12*(1+.05*(p.level-1))
@@ -112,6 +136,7 @@ const race = {
     let bonus=0
     switch(p.skin){
       case 'Fox': bonus=3; break
+      case 'Sovereign Kitsune': bonus=10; break
       case 'Mint Fox': if(type<=1)bonus=6; break
       case 'Storm Wolf': p.boost=1; break
       case 'Solar Kitsune': bonus=2; break

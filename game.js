@@ -288,6 +288,9 @@ $('#preview').onclick=()=>{
 }
 const names=[...race.defaultNames],colors=['ff9251','64e4ff']
 const coats={
+  'Sovereign Kitsune':['#fff2bd','#b95816','ffce42'],
+  'Comet Kitsune':['#063559','#1594c8','76ffff'],
+  'Nebula Kitsune':['#271049','#923dce','ff8fda'],
   Fox:['#e46a27','#fff1cd','#39212a'],
   Kitsune:['#fff6ef','#ffa4b1','#af2545'],
   'Azure Kitsune':['#1761cf','#b6faff','4ffaff'],
@@ -698,7 +701,21 @@ function animal(parent,kind,alternate=false){
       }
     }
   }
-  if(kind==='Royal Kitsune'){
+  if(kind==='Sovereign Kitsune'){
+    flat(head,ring,'ffdf69',0,1.04,0,.52)
+    for(const side of [-1,1])mesh(head,gem,'df2158',side*.19,.54,.27,.11,.16,.1)
+  }
+  if(kind==='Comet Kitsune'){
+    for(const side of [-1,1])for(let i=0;i<3;i++){
+      const fin=mesh(root,gem,i===1?'2689fa':dark,side*(.46+i*.16),1.12-i*.13,-.12,.19,.88,.23)
+      fin.rotation.set(-.65,0,-side*.83)
+    }
+  }
+  if(kind==='Nebula Kitsune'){
+    mesh(head,ring,'e8baff',0,.85,0,.59).rotation.x=.49
+    mesh(head,gem,dark,0,1.4,.28,.2,.38,.2)
+  }
+  if(kind==='Royal Kitsune'||kind==='Sovereign Kitsune'){
     mesh(head,axle,'#ffc134',0,.49,0,.6,.18,.6)
     for(let i=0;i<6;i++)mesh(head,cone,'#ffda52',.23*Math.cos(i*Math.PI/3),.68,.23*Math.sin(i*Math.PI/3),.21,.34,.21)
     mesh(head,gem,'ff458e',0,.53,.31,.14,.19,.08)
@@ -757,6 +774,9 @@ function animal(parent,kind,alternate=false){
     mesh(tail,oval,hue?'#'+hue:mare?dark:fur,0,0,-length*.44,width,width,length)
     if(glowing)mesh(tail,oval,hue||light,0,0,-length*.78,width*.94,width*.94,.42)
     const tip=hue||(mare||cat||glowing?dark:light)
+    if(kind==='Sovereign Kitsune')mesh(tail,gem,'ff335e',0,0,-1.5,.19,.19,.42)
+    if(kind==='Comet Kitsune')mesh(tail,gem,'b4ffff',0,0,-1.49,.15,.15,.78)
+    if(kind==='Nebula Kitsune')mesh(tail,ball,i%2?'82cfff':'ffd0fb',0,0,-1.62,.17)
     if(cheetah)for(const z of [-.62,-.81,-.99])mesh(tail,oval,dark,0,0,z,.18,.18,.105)
     if(kind==='Mutated Kitsune')for(const s of [-1,1])
       mesh(tail,gem,i%2?'45ffac':dark,s*.095,0,-1.41,.13,.15,.54).rotation.y=-s*.44
@@ -873,7 +893,8 @@ const shopKey=(name,alt)=>alt?'alt:'+name:name
 function readWallet(id){
   try{
     const saved=JSON.parse(localStorage.getItem('kitsune-wallet-'+id))
-    if(saved&&Number.isSafeInteger(saved.coins)&&saved.coins>=0&&Array.isArray(saved.owned)){
+    if(saved&&Array.isArray(saved.owned)&&((Number.isSafeInteger(saved.coins)&&saved.coins>=0)||
+      (typeof saved.coins==='string'&&/^\d+$/.test(saved.coins)))){
       // Earlier purchases included both looks.
       if(!saved.separateLooks){
         for(const skin of saved.owned.slice())if(Object.hasOwn(variants,skin))saved.owned.push(shopKey(skin,true))
@@ -885,13 +906,19 @@ function readWallet(id){
   return {coins:0,owned:[],separateLooks:true}
 }
 const wallets=[readWallet(0),readWallet(1)]
+let ownerUnlocked=false
 function tokenAmount(n,more=false){
-  return n.toLocaleString()+(more?' more':'')+' Kitsune Token'+(n===1?'':'s')
+  return BigInt(n).toLocaleString()+(more?' more':'')+' Kitsune Token'+(BigInt(n)===1n?'':'s')
+}
+function giftSkinName(key){
+  return key.startsWith('alt:')?variants[key.slice(4)][0]:key
 }
 function showCoins(id){
   for(const badge of document.querySelectorAll('[data-wallet="'+id+'"]')){
     const n=wallets[id].coins
-    badge.textContent=tokenAmount(n)
+    const unlimited=id===0&&ownerUnlocked
+    badge.textContent=tokenAmount(n)+(!unlimited&&n>=race.tokenLimit?' · MAX':'')
+    badge.title=unlimited?'Unlimited admin balance':'Balance limit · '+tokenAmount(race.tokenLimit)
   }
 }
 wallets.forEach((_,id)=>showCoins(id))
@@ -903,7 +930,7 @@ function saveWallet(id){
 }
 function earnCoins(id,amount){
   if(!amount)return
-  wallets[id].coins+=amount
+  if(!race.creditTokens(wallets[id],amount,id===0&&ownerUnlocked))return
   saveWallet(id)
   showCoins(id)
 }
@@ -943,9 +970,10 @@ function setupSkinScreen(){
   buy.onclick=()=>{
     const name=pending,wallet=wallets[current]
     const key=shopKey(name,variantView)
+    const previousBalance=wallet.coins
     if(!name||!race.buy(wallet,key))return
     if(!saveWallet(current)){
-      wallet.coins+=race.prices[key]
+      wallet.coins=previousBalance
       wallet.owned.pop()
       message.textContent='Could not save this purchase. Your Kitsune Tokens were returned.'
       return
@@ -1003,6 +1031,7 @@ function setupSkinScreen(){
     const size=renderer.getDrawingBufferSize(new T.Vector2())
     renderer.setViewport(0,0,320/renderer.getPixelRatio(),260/renderer.getPixelRatio())
     for(const name of Object.keys(alt?variants:coats)){
+      if(Object.hasOwn(race.ownerSkins,name))continue
       const title=label(name,alt)
       const button=document.createElement('button'),canvas=document.createElement('canvas')
       canvas.width=320
@@ -1879,8 +1908,26 @@ if(!picking&&['localhost','127.0.0.1','[::1]'].includes(location.hostname)){
   const commandLine=$('#ownerCommand input')
   let code=''
   $('#roomActions').hidden=!lan
+  if(!lan){
+    $('#giftTarget').add(new Option('P2 · '+names[1],'local'))
+    const link=document.createElement('a')
+    link.href='#multi/'+difficulty
+    link.textContent='Open Multiplayer'
+    $('#giftHelp').replaceChildren('Gifts go to Player 2 on this browser. ',link,' to give to other players.')
+  }
+  for(const key of Object.keys(race.prices)){
+    $('#giftSkin').add(new Option(giftSkinName(key),key))
+  }
+  const ownerSkin=$('#ownerSkin')
+  for(const name of Object.keys(race.ownerSkins))ownerSkin.add(new Option(name,name))
+  ownerSkin.onchange=()=>{
+    $('#ownerAbility').textContent=race.ownerSkins[ownerSkin.value]||'Return to your regular skin.'
+  }
+  ownerSkin.onchange()
   tiers.forEach((name,i)=>$('#ownerFruit').add(new Option(name,i)))
   function lock(){
+    ownerUnlocked=false
+    showCoins(0)
     code=input.value=''
     login.hidden=false
     actions.hidden=true
@@ -1896,8 +1943,9 @@ if(!picking&&['localhost','127.0.0.1','[::1]'].includes(location.hostname)){
     if(!panel.hidden)return close()
     keys.clear()
     panel.hidden=false
+    panel.scrollTop=0
     status.textContent=''
-    if(code)commandLine.focus()
+    if(code)commandLine.focus({preventScroll:true})
     else input.focus()
   }
   $('#ownerClose').onclick=close
@@ -1925,10 +1973,13 @@ if(!picking&&['localhost','127.0.0.1','[::1]'].includes(location.hostname)){
     try{
       await request('unlock',null,secret)
       code=secret
+      ownerUnlocked=true
+      showCoins(0)
       login.hidden=true
       actions.hidden=false
-      commandLine.focus()
-      status.textContent='Unlocked for this page.'
+      commandLine.focus({preventScroll:true})
+      panel.scrollTop=0
+      status.textContent='Unlocked · No admin token limit'
     }catch(err){status.textContent=err.message}
   }
   $('#ownerCommand').onsubmit=e=>{
@@ -1941,9 +1992,9 @@ if(!picking&&['localhost','127.0.0.1','[::1]'].includes(location.hostname)){
     const time=match[1].toLowerCase()==='moretime'
     const button=actions.querySelector(time?'[data-action="time"]':'[data-action="tokens"]')
     const field=button.previousElementSibling
-    const amount=Number(match[2]??field.defaultValue)
-    if(amount<1||amount>Number(field.max)){
-      status.textContent='Enter a whole number from 1 to '+field.max+'.'
+    const amount=match[2]??field.defaultValue
+    if(BigInt(amount)<1n||(time&&Number(amount)>Number(field.max))){
+      status.textContent=time?'Enter 1 to 600 seconds.':'Enter a positive whole number.'
       return
     }
     if(button.disabled)return
@@ -1955,15 +2006,50 @@ if(!picking&&['localhost','127.0.0.1','[::1]'].includes(location.hostname)){
     const button=e.target,command=button.dataset.action
     if(!command)return
     const field=button.previousElementSibling
-    const value=Number(field?.value)
+    const value=command==='skin'?ownerSkin.value:command==='tokens'?field.value:Number(field?.value)
+    if(command==='tokens'&&(!/^\d+$/.test(value)||BigInt(value)===0n)){
+      status.textContent='Enter a positive whole number.'
+      return
+    }
     if(command==='kick'&&!target.value)return
     if(field?.tagName==='INPUT'&&(!field.reportValidity()||!value))return
     if(command==='kick'&&!confirm('Remove '+target.selectedOptions[0].textContent+' from this room?'))return
     if(command==='end'&&!confirm('End this round for everyone and return to the lobby?'))return
     button.disabled=true
     try{
+      if(command==='giftTokens'||command==='giftSkin'){
+        const recipient=$('#giftTarget')
+        if(!recipient.value){status.textContent='Choose a gift recipient.';return}
+        const tokens=command==='giftTokens'
+        const gift={seat:recipient.value,kind:tokens?'tokens':'skin',amount:tokens?value:field.value}
+        let label=(tokens?tokenAmount(value):giftSkinName(field.value))+' for '+recipient.selectedOptions[0].textContent
+        if(lan)await request('gift',gift)
+        else{
+          await request('unlock')
+          const wallet=wallets[1]
+          const previousBalance=wallet.coins
+          if(tokens){
+            const added=race.creditTokens(wallet,gift.amount)
+            if(!added){status.textContent='Player 2 is at the token limit.';return}
+            label=tokenAmount(added)+' for '+recipient.selectedOptions[0].textContent
+          }
+          else if(wallet.owned.includes(gift.amount)){
+            status.textContent='Player 2 already owns this skin.'
+            return
+          }else wallet.owned.push(gift.amount)
+          if(!saveWallet(1)){
+            if(tokens)wallet.coins=previousBalance
+            else wallet.owned.pop()
+            throw Error('Could not save the gift.')
+          }
+          showCoins(1)
+        }
+        status.textContent='Gift sent · '+label
+        return
+      }
       await request(lan?command:'unlock',value)
       if(!lan){
+        if(command==='skin')dress(players[0],value||outfits[0].skin,!value&&!!outfits[0].alternate)
         if(command==='tokens')earnCoins(0,value)
         if(command==='fruit'){
           const old=fruits.shift()
@@ -1976,7 +2062,7 @@ if(!picking&&['localhost','127.0.0.1','[::1]'].includes(location.hostname)){
           showTimer(remaining)
         }
       }
-      status.textContent=command==='tokens'?'+'+tokenAmount(value):command==='time'?'+'+value+' seconds':button.textContent+' ✓'
+      status.textContent=command==='skin'?(value||outfits[0].skin)+' equipped':command==='tokens'?'+'+tokenAmount(value):command==='time'?'+'+value+' seconds':button.textContent+' ✓'
     }catch(err){status.textContent=err.message}
     finally{button.disabled=false}
   }

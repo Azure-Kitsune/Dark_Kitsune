@@ -94,7 +94,7 @@ function tick(){
     const i=fruit.findIndex(f=>Math.hypot(f.x-p.x,f.z-p.z)<race.reach(p))
     if(i<0)continue
     const item=fruit.splice(i,1)[0],type=item.type
-    p.coinsEarned+=fruitRules.coins[type]
+    p.coinsEarned=race.tokenValue(BigInt(p.coinsEarned)+BigInt(fruitRules.coins[type]))
     const level=p.level
     const finished=race.pickup(p,type,fruitRules.points[type])
     if(type===fruitRules.tydzy||p.lastGain>=(p.highlight?.gain||0)){
@@ -160,7 +160,23 @@ const server=http.createServer((req,res)=>{
       if(command==='unlock')return send({ok:true})
       const owner=room.get(key)
       if(!owner)return send({error:'Join the room first.'})
-      if(command==='start'){
+      if(command==='gift'){
+        const recipient=[...room.values()].find(p=>p.seat===value?.seat)
+        if(!recipient||recipient===owner)return send({error:'Choose another connected player.'})
+        if(recipient.gifts.length>=20)return send({error:'Wait for this player to receive their gifts.'})
+        const {kind,amount}=value
+        if(kind==='tokens'){
+          if(!Number.isInteger(amount)||amount<1||amount>race.tokenLimit)return send({error:'Choose 1 to 15,000 tokens.'})
+        }else if(kind==='skin'){
+          if(typeof amount!=='string'||!Object.hasOwn(race.prices,amount))return send({error:'Choose a regular shop skin.'})
+          if(recipient.gifts.some(g=>g.amount===amount))return send({error:'That skin is already on the way.'})
+        }else return send({error:'Unknown gift.'})
+        recipient.gifts.push({id:randomUUID(),kind,amount})
+      }else if(command==='skin'){
+        if(value!==''&&(typeof value!=='string'||!Object.hasOwn(race.ownerSkins,value)))return send({error:'Unknown owner skin.'})
+        owner.skin=value||owner.original.skin
+        owner.alternate=!value&&owner.original.alternate
+      }else if(command==='start'){
         if(phase!=='waiting'||room.size<2)return send({error:'Wait for two players in the lobby.'})
         countdown(race.difficulty(msg.difficulty))
       }else if(command==='end'){
@@ -173,8 +189,8 @@ const server=http.createServer((req,res)=>{
         room.delete(victim)
         kicked.add(victim)
         setTimeout(()=>kicked.delete(victim),60000).unref()
-      }else if(command==='tokens'&&Number.isInteger(value)&&value>=1&&value<=10000){
-        owner.coinsEarned+=value
+      }else if(command==='tokens'&&(Number.isSafeInteger(value)||typeof value==='string')&&/^\d+$/.test(value)&&BigInt(value)>0n){
+        owner.coinsEarned=race.tokenValue(BigInt(owner.coinsEarned)+BigInt(value))
       }else if(command==='time'&&Number.isInteger(value)&&value>=1&&value<=600&&phase==='playing'){
         endsAt+=value*1000
       }else if(command==='fruit'&&Number.isInteger(value)&&fruitRules.tiers[value]&&phase==='playing'){
@@ -191,6 +207,9 @@ const server=http.createServer((req,res)=>{
       let id=0
       while(used.has(id))id++
       const p={id,name:race.nickname(msg.name)||race.defaultNames[id],alternate:msg.alternate===true,skin:skins.has(msg.skin)?msg.skin:'Fox'}
+      p.original={skin:p.skin,alternate:p.alternate}
+      p.seat=randomUUID()
+      p.gifts=[]
       p.coinsEarned=0
       p.health=race.runHealth(msg.health)
       p.completed=new Set(Object.keys(race.durations).filter(level=>Array.isArray(msg.completed)&&msg.completed.includes(level)))
@@ -200,12 +219,13 @@ const server=http.createServer((req,res)=>{
     const p=room.get(key)
     if(!p)return send({error:'Disconnected'})
     if(msg.leave){room.delete(key);return send({})}
+    if(p.gifts.length&&msg.giftAck===p.gifts[0].id)p.gifts.shift()
     p.seen=Date.now()
     p.dx=Math.sign(Number(msg.dx)||0)
     p.dz=Math.sign(Number(msg.dz)||0)
-    const players=[...room.values()].map(({id,name,x,z,level,score,angle,moving,skin,alternate,health})=>({id,name,x,z,level,score,angle,moving,skin,alternate,health}))
+    const players=[...room.values()].map(({id,seat,name,x,z,level,score,angle,moving,skin,alternate,health})=>({id,seat,name,x,z,level,score,angle,moving,skin,alternate,health}))
     const remaining=phase==='playing'?Math.max(0,endsAt-Date.now()):phase==='finished'?finalTime:race.durations[difficulty]
-    send({key,id:p.id,coinsEarned:p.coinsEarned,highlight:p.highlight,bots,phase,winner,difficulty,autoNext,remaining,seconds:Math.ceil((deadline-Date.now())/1000),players,fruit})
+    send({key,id:p.id,gift:p.gifts[0],coinsEarned:p.coinsEarned,highlight:p.highlight,bots,phase,winner,difficulty,autoNext,remaining,seconds:Math.ceil((deadline-Date.now())/1000),players,fruit})
   })
 })
 server.on('listening',()=>{

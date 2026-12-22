@@ -208,7 +208,11 @@ body.replaying :is(header,#hud,#hint,footer,#raceNotice){display:none}
 #ownerPanel :is(input,select){min-width:0;flex:1;background:#080e21;color:white;padding:10px;border:1px solid #536488;border-radius:9px}
 #ownerPanel button{padding:9px}
 #ownerPanel output{color:#ffdf89}
+#ownerGifts{background:#24213d;padding:10px;border:1px solid #826547;border-radius:12px;color:#ffdc82;margin-bottom:12px}
+#ownerGifts a{color:#93eeff}
+#ownerPanel #ownerStatus{position:sticky;bottom:0;display:block;background:#111a34}
 </style>
+<output id="giftNotice" role="status" style="position:fixed;z-index:19;top:22%;left:50%;transform:translateX(-50%);padding:12px 18px;border-radius:16px;background:#251636;color:#ffde89;border:1px solid #ffd877;pointer-events:none" hidden></output>
 <aside id="ownerPanel" hidden>
   <div><strong style="flex:1">Kitsune admin</strong><button id="ownerClose">Close</button></div>
   <form id="ownerLogin">
@@ -216,12 +220,22 @@ body.replaying :is(header,#hud,#hint,footer,#raceNotice){display:none}
     <div><input type="password" placeholder="Owner code" aria-label="Owner code" autocomplete="off" required><button>Unlock</button></div>
   </form>
   <section id="ownerActions" hidden>
+    <section id="ownerGifts">
+      <strong>🎁 Give a gift</strong>
+      <p id="giftHelp">Choose another player in this room.</p>
+      <div><select aria-label="Gift recipient" id="giftTarget"></select></div>
+      <div><input aria-label="Gift token amount" type="number" min="1" max="15000" required value="100"><button data-action="giftTokens">Gift tokens</button></div>
+      <p>Regular players can hold 15,000 tokens. Only the amount that fits is added.</p>
+      <div><select aria-label="Gift shop skin" id="giftSkin"></select><button data-action="giftSkin">Gift skin</button></div>
+    </section>
+    <div><select id="ownerSkin" aria-label="Owner-only skin"><option value="">Original skin</option></select><button data-action="skin">Equip</button></div>
+    <p id="ownerAbility"></p>
     <form id="ownerCommand">
       <div><input aria-label="Admin command" placeholder="/moretime 60" autocomplete="off" spellcheck="false" required><button>Run</button></div>
       <p>/moretime 60 · /morekitsunetokens 100</p>
     </form>
     <div><select aria-label="Fruit rarity" id="ownerFruit"></select><button data-action="fruit">Spawn fruit</button></div>
-    <div><input aria-label="Kitsune Tokens" type="number" min="1" max="10000" value="100"><button data-action="tokens">Give me tokens</button></div>
+    <div><input aria-label="Kitsune Tokens" type="text" inputmode="numeric" pattern="[0-9]+" required value="100"><button data-action="tokens">Give me tokens</button></div>
     <div><input aria-label="Extra seconds" type="number" min="1" max="600" value="60"><button data-action="time">Add seconds</button></div>
     <section id="roomActions">
       <div><button data-action="start">Start race</button><button data-action="end">End round</button></div>

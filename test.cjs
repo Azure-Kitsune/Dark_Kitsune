@@ -141,6 +141,26 @@ assert.equal(race.speed(storm,0,0,0,false),10)
 assert.deepEqual(fruits.coins,[0,0,0,1,2,3,6,12])
 assert.equal(Object.keys(race.abilities).filter(s=>race.owns({owned:[]},s)).length,20)
 assert.equal(Object.keys(race.prices).length,23)
+const capped={coins:14998,owned:[]}
+assert.equal(race.creditTokens(capped,12),2)
+assert.equal(race.creditTokens(capped,100),0)
+assert.equal(capped.coins,15000)
+assert.ok(race.buy(capped,'Mint Fox'))
+assert.equal(race.creditTokens(capped,100),15)
+race.creditTokens(capped,'100000000000000000000',true)
+assert.ok(race.buy(capped,'Storm Wolf'))
+assert.equal(capped.coins,'100000000000000014965')
+assert.equal(race.creditTokens(capped,100),0)
+assert.equal(capped.coins,'100000000000000014965')
+for(const skin of Object.keys(race.ownerSkins)){
+  assert.equal(race.owns({owned:[]},skin),false)
+  assert.equal(race.buy({owned:[],coins:100000},skin),false)
+}
+assert.equal(race.speed({skin:'Comet Kitsune',boost:0},.01,0,0,false),12.5)
+assert.equal(race.reach({skin:'Nebula Kitsune'}),1.12*1.5)
+const sovereign={skin:'Sovereign Kitsune',level:1,score:0,fruitCount:0}
+race.pickup(sovereign,0,5)
+assert.equal(sovereign.score,15)
 for(const [skin,price] of Object.entries(race.prices)){
   const wallet={coins:price-1,owned:[]}
   assert.ok(!race.owns(wallet,skin)&&race.owns(wallet,'Human')&&race.owns(wallet,'VEX IQ Robot'))
@@ -264,7 +284,32 @@ server.listen(0,'127.0.0.1',async()=>{
     await Promise.all(clients.map(c=>play({key:c.key,leave:true})))
     await wait(100)
     const host=await play({join:true})
-    const guest=await play({join:true})
+    const guest=await play({join:true,skin:'Nebula Kitsune'})
+    const seat=guest.players.find(p=>p.id===guest.id).seat
+    const gift={seat,kind:'tokens',amount:250}
+    assert.ok((await admin(host.key,'gift',gift,null,'')).error)
+    assert.ok((await admin(host.key,'gift',{...gift,amount:-1})).error)
+    assert.ok((await admin(host.key,'gift',{seat,kind:'skin',amount:'Comet Kitsune'})).error)
+    assert.ok((await admin(host.key,'gift',gift)).ok)
+    assert.ok((await admin(host.key,'gift',{seat,kind:'skin',amount:'alt:Wolf'})).ok)
+    assert.equal((await play({key:host.key})).gift,undefined)
+    const firstGift=(await play({key:guest.key})).gift
+    assert.equal(firstGift.amount,250)
+    assert.deepEqual((await play({key:guest.key})).gift,firstGift)
+    const nextGift=(await play({key:guest.key,giftAck:firstGift.id})).gift
+    assert.equal(nextGift.amount,'alt:Wolf')
+    assert.equal((await play({key:guest.key,giftAck:nextGift.id})).gift,undefined)
+    console.log('Private token and shop gifts passed')
+    assert.equal(guest.players.find(p=>p.id===guest.id).skin,'Fox')
+    assert.ok((await admin(guest.key,'skin','Comet Kitsune',null,'')).error)
+    for(const skin of Object.keys(race.ownerSkins)){
+      assert.ok((await admin(host.key,'skin',skin)).ok)
+      const view=await play({key:guest.key})
+      assert.equal(view.players.find(p=>p.id===host.id).skin,skin)
+      assert.equal(view.players.find(p=>p.id===guest.id).skin,'Fox')
+    }
+    assert.ok((await admin(host.key,'skin','')).ok)
+    assert.equal((await play({key:host.key})).players.find(p=>p.id===host.id).skin,'Fox')
     await admin(host.key,'start',null,'Impossible')
     const impossible=await play({key:guest.key})
     assert.equal(impossible.difficulty,'Impossible')
@@ -278,6 +323,8 @@ server.listen(0,'127.0.0.1',async()=>{
     assert.ok((await admin(host.key,'fruit',fruits.tydzy)).ok)
     const changed=await play({key:host.key})
     assert.ok(changed.coinsEarned>=100&&changed.remaining>120000)
+    assert.ok((await admin(host.key,'tokens','99999999999999999999')).ok)
+    assert.ok(BigInt((await play({key:host.key})).coinsEarned)>99999999999999999999n)
     assert.ok(changed.fruit.some(f=>f.type===fruits.tydzy))
     assert.ok((await admin(host.key,'end')).ok)
     assert.equal((await play({key:guest.key})).phase,'waiting')

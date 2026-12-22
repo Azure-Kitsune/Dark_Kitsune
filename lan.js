@@ -18,6 +18,33 @@
   let key,leaving=false
   window.roomKey=()=>key
   let credited=0
+  let giftAck,giftTimer
+  const giftMessages=[]
+  function showGift(){
+    const notice=$('#giftNotice')
+    if(!giftMessages.length){notice.hidden=true;giftTimer=null;return}
+    notice.textContent=giftMessages.shift()
+    notice.hidden=false
+    giftTimer=setTimeout(showGift,3500)
+  }
+  function receiveGift(gift){
+    if(!gift||gift.id===giftAck)return
+    const wallet=wallets[0]
+    let message='🎁 Owner gift · '
+    if(gift.kind==='tokens'){
+      const added=race.creditTokens(wallet,gift.amount,ownerUnlocked)
+      showCoins(0)
+      message+=added?'+'+tokenAmount(added):'Token balance full'
+    }else{
+      message+=giftSkinName(gift.amount)
+      if(wallet.owned.includes(gift.amount))message+=' (already owned)'
+      else wallet.owned.push(gift.amount)
+    }
+    if(!saveWallet(0))message+=' · Browser save unavailable'
+    giftAck=gift.id
+    giftMessages.push(message)
+    if(!giftTimer)showGift()
+  }
   start.onclick=()=>window.openOwnerPanel?.()
   $('#exit').onclick=()=>location.hash=''
   for(const p of players)p.g.visible=false
@@ -29,10 +56,12 @@
   onpageshow=e=>{if(e.persisted)location.reload()}
   const held=(a,b)=>Number(keys.has('Key'+a)||keys.has('Arrow'+b))
   function display(s){
+    receiveGift(s.gift)
     showFruitGuide(s.difficulty)
-    if(s.coinsEarned>credited){
-      earnCoins(0,s.coinsEarned-credited)
-      credited=s.coinsEarned
+    const earned=BigInt(s.coinsEarned)
+    if(earned>credited){
+      earnCoins(0,earned-credited)
+      credited=earned
     }
     const phaseChanged=previousPhase!==s.phase
     if(phaseChanged&&(s.phase==='waiting'||(s.phase==='countdown'&&previousPhase==='finished'))){
@@ -47,10 +76,14 @@
     }
     for(const p of s.players)names[p.id]=p.name||race.defaultNames[p.id]
     const target=$('#ownerTarget')
-    const choices=s.players.filter(p=>p.id!==s.id).map(p=>[p.id,names[p.id]])
+    const choices=s.players.filter(p=>p.id!==s.id).map(p=>[p.id,names[p.id],p.seat])
     const roster=JSON.stringify(choices)
     if(target.dataset.roster!==roster){
       target.dataset.roster=roster
+      const gifts=$('#giftTarget'),selected=gifts.value
+      $('#giftHelp').textContent=choices.length?'Choose another player in this room.':'Waiting for another player to join.'
+      gifts.replaceChildren(new Option('Choose recipient',''),...choices.map(([id,name,seat])=>new Option('P'+(id+1)+' · '+name,seat)))
+      if(choices.some(c=>c[2]===selected))gifts.value=selected
       target.replaceChildren(new Option('Choose player',''),...choices.map(([id,name])=>new Option('P'+(id+1)+' · '+name,id)))
     }
     bots=s.bots
@@ -174,7 +207,7 @@
     if(leaving)return
     try{
       const progress=key?{}:{health:run.health,completed:[...run.done]}
-      const response=await post({key,join:!key,...progress,...outfits[0],dx:held('D','Right')-held('A','Left'),dz:held('S','Down')-held('W','Up')})
+      const response=await post({key,join:!key,giftAck,...progress,...outfits[0],dx:held('D','Right')-held('A','Left'),dz:held('S','Down')-held('W','Up')})
       const s=await response.json()
       if(s.removed){
         leaving=true
@@ -186,7 +219,7 @@
         key=null
         return setTimeout(poll,2000)
       }
-      if(key!==s.key)credited=0
+      if(key!==s.key)credited=0n
       key=s.key
       display(s)
     }catch(err){
