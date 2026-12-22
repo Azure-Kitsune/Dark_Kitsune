@@ -928,9 +928,9 @@ function saveWallet(id){
     return true
   }catch{return false}
 }
-function earnCoins(id,amount){
+function earnCoins(id,amount,vaultReward=false){
   if(!amount)return
-  if(!race.creditTokens(wallets[id],amount,id===0&&ownerUnlocked))return
+  if(!race.creditTokens(wallets[id],amount,vaultReward||(id===0&&ownerUnlocked)))return
   saveWallet(id)
   showCoins(id)
 }
@@ -1200,6 +1200,13 @@ function spawn(type,remote){
   if(tiers[type]==='Moonstone'){
     mesh(f,ring,'e6ffff',0,.72,0,.52).rotation.x=Math.PI/2
     for(const side of [-1,1])mesh(f,gem,'ceffff',side*.56,0,0,.24,.56,.24)
+  }
+  if(type===fruitRules.vault){
+    for(const side of [-1,1]){
+      mesh(f,ring,'fff28a',0,0,side*.47,.34)
+      mesh(f,gem,'fffde0',0,0,side*.5,.29,.48,.15)
+    }
+    for(let i=-2;i<=2;i++)mesh(f,cone,'ffdc49',i*.17,.7,0,.2,i%2?.35:.6,.2)
   }
   if(tiers[type]==='Void Star'){
     for(let i=0;i<5;i++){
@@ -1837,7 +1844,7 @@ function replaceFruit(item){
   spawn(fruitRules.roll(Math.random(),difficulty,rareBoost))
 }
 function collect(p,item){
-  earnCoins(p.id,fruitRules.coins[item.type])
+  earnCoins(p.id,fruitRules.coins[item.type],item.type===fruitRules.vault)
   const level=p.level
   const finished=race.pickup(p,item.type,points[item.type])
   saveHighlight(p,item,level,p.lastGain)
@@ -1964,7 +1971,7 @@ if(!picking&&['localhost','127.0.0.1','[::1]'].includes(location.hostname)){
   const exclusive=document.createElement('optgroup')
   exclusive.label='Admin only'
   tiers.forEach((name,i)=>{
-    if(i>fruitRules.tydzy)exclusive.append(new Option(name+' · '+points[i]+' pts · '+fruitRules.coins[i]+' tokens',i))
+    if(i>fruitRules.tydzy)exclusive.append(new Option(name+' · '+fruitRules.coins[i].toLocaleString('en-US')+' tokens'+(points[i]?' · '+points[i]+' pts':''),i))
     else $('#ownerFruit').add(new Option(name,i))
   })
   $('#ownerFruit').append(exclusive)

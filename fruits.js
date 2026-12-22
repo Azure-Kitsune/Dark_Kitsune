@@ -1,10 +1,11 @@
 ﻿'use strict'
 const fruitRules = {
-  tiers: ['Common','Rare','Epic','Mythical','Legendary','God','Haker','Tydzy','Sunflare','Moonstone','Void Star'],
+  tiers: ['Common','Rare','Epic','Mythical','Legendary','God','Haker','Tydzy','Sunflare','Moonstone','Void Star','Golden Vault'],
+  get vault(){return this.tiers.indexOf('Golden Vault')},
   // null clears the entire difficulty.
-  points: [5,10,15,20,50,100,300,null,400,250,600],
-  coins: [0,0,0,1,2,3,6,12,15,35,25],
-  tints: ['88f484','50caff','ff79bd','bd83ff','ff893d','ffdf43','ff304d','baffff','ff541c','79aaff','7020db'],
+  points: [5,10,15,20,50,100,300,null,400,250,600,0],
+  coins: [0,0,0,1,2,3,6,12,15,35,25,100000],
+  tints: ['88f484','50caff','ff79bd','bd83ff','ff893d','ffdf43','ff304d','baffff','ff541c','79aaff','7020db','ffb300'],
   // Only tiers with a chance can spawn naturally.
   chances: [44.999,25,14,9,4,2,1,.001],
   get tydzy(){return this.chances.length-1},

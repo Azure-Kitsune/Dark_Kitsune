@@ -17,7 +17,7 @@
   const start=$('#start')
   let key,leaving=false
   window.roomKey=()=>key
-  let credited=0
+  let credited=0,creditedVaults=0
   let giftAck,giftTimer
   const giftMessages=[]
   function showGift(){
@@ -63,6 +63,10 @@
     if(earned>credited){
       earnCoins(0,earned-credited)
       credited=earned
+    }
+    if(s.vaults>creditedVaults){
+      earnCoins(0,(s.vaults-creditedVaults)*fruitRules.coins[fruitRules.vault],true)
+      creditedVaults=s.vaults
     }
     const phaseChanged=previousPhase!==s.phase
     if(phaseChanged&&(s.phase==='waiting'||(s.phase==='countdown'&&previousPhase==='finished'))){
@@ -220,7 +224,7 @@
         key=null
         return setTimeout(poll,2000)
       }
-      if(key!==s.key)credited=0n
+      if(key!==s.key){credited=0n;creditedVaults=0}
       key=s.key
       display(s)
     }catch(err){

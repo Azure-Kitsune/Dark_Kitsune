@@ -144,7 +144,11 @@ const storm=racer('Storm Wolf')
 race.pickup(storm,0,5)
 assert.equal(race.speed(storm,1,0,0,false),14)
 assert.equal(race.speed(storm,0,0,0,false),10)
-assert.deepEqual(fruits.coins,[0,0,0,1,2,3,6,12,15,35,25])
+assert.deepEqual(fruits.coins,[0,0,0,1,2,3,6,12,15,35,25,100000])
+const vaultWallet={coins:15000}
+assert.equal(race.creditTokens(vaultWallet,fruits.coins[fruits.vault],true),100000)
+assert.equal(vaultWallet.coins,115000)
+assert.equal(race.creditTokens(vaultWallet,1),0)
 assert.equal(Object.keys(race.abilities).filter(s=>race.owns({owned:[]},s)).length,20)
 assert.equal(Object.keys(race.prices).length,23)
 const capped={coins:14998,owned:[]}

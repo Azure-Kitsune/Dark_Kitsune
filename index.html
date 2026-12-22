@@ -236,7 +236,7 @@ body.replaying :is(header,#hud,#hint,footer,#raceNotice){display:none}
       <p id="giftHelp">Choose another player in this room.</p>
       <div><select aria-label="Gift recipient" id="giftTarget"></select></div>
       <div><input aria-label="Gift token amount" type="number" min="1" max="15000" required value="100"><button data-action="giftTokens">Gift tokens</button></div>
-      <p>Regular players can hold 15,000 tokens. Only the amount that fits is added.</p>
+      <p>Token gifts can bring a regular player's balance up to 15,000.</p>
       <div><select aria-label="Gift shop skin" id="giftSkin"></select><button data-action="giftSkin">Gift skin</button></div>
     </section>
     <div><select id="ownerSkin" aria-label="Owner-only skin"><option value="">Original skin</option></select><button data-action="skin">Equip</button></div>
@@ -246,7 +246,7 @@ body.replaying :is(header,#hud,#hint,footer,#raceNotice){display:none}
       <p>/moretime 60 · /morekitsunetokens 100</p>
     </form>
     <div><select aria-label="Fruit rarity" id="ownerFruit"></select><button data-action="fruit">Spawn fruit</button></div>
-    <p>Only admins can spawn Sunflare, Moonstone and Void Star. Anyone can collect them.</p>
+    <p>Anyone can collect admin fruits. Golden Vault gives 100,000 tokens even above the usual balance limit.</p>
     <div><input aria-label="Kitsune Tokens" type="text" inputmode="numeric" pattern="[0-9]+" required value="100"><button data-action="tokens">Give me tokens</button></div>
     <div><input aria-label="Extra seconds" type="number" min="1" max="600" value="60"><button data-action="time">Add seconds</button></div>
     <section id="roomActions">

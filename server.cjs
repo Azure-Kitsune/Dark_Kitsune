@@ -100,7 +100,8 @@ function tick(){
     const i=fruit.findIndex(f=>Math.hypot(f.x-p.x,f.z-p.z)<race.reach(p))
     if(i<0)continue
     const item=fruit.splice(i,1)[0],type=item.type
-    p.coinsEarned=race.tokenValue(BigInt(p.coinsEarned)+BigInt(fruitRules.coins[type]))
+    if(type===fruitRules.vault)p.vaults++
+    else p.coinsEarned=race.tokenValue(BigInt(p.coinsEarned)+BigInt(fruitRules.coins[type]))
     const level=p.level
     const finished=race.pickup(p,type,fruitRules.points[type])
     if(type===fruitRules.tydzy||p.lastGain>=(p.highlight?.gain||0)){
@@ -225,6 +226,7 @@ const server=http.createServer((req,res)=>{
       p.seat=randomUUID()
       p.gifts=[]
       p.coinsEarned=0
+      p.vaults=0
       p.health=race.runHealth(msg.health)
       p.completed=new Set(Object.keys(race.durations).filter(level=>Array.isArray(msg.completed)&&msg.completed.includes(level)))
       place(p)
@@ -239,7 +241,7 @@ const server=http.createServer((req,res)=>{
     p.dz=Math.sign(Number(msg.dz)||0)
     const players=[...room.values()].map(({id,seat,name,x,z,level,score,angle,moving,skin,alternate,health})=>({id,seat,name,x,z,level,score,angle,moving,skin,alternate,health}))
     const remaining=phase==='playing'?Math.max(0,endsAt-Date.now()):phase==='finished'?finalTime:race.durations[difficulty]
-    send({key,id:p.id,gift:p.gifts[0],coinsEarned:p.coinsEarned,highlight:p.highlight,bots,aiPaused,phase,winner,difficulty,rareBoost,autoNext,remaining,seconds:Math.ceil((deadline-Date.now())/1000),players,fruit})
+    send({key,id:p.id,gift:p.gifts[0],coinsEarned:p.coinsEarned,vaults:p.vaults,highlight:p.highlight,bots,aiPaused,phase,winner,difficulty,rareBoost,autoNext,remaining,seconds:Math.ceil((deadline-Date.now())/1000),players,fruit})
   })
 })
 server.on('listening',()=>{
