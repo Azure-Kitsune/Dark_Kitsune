@@ -124,7 +124,7 @@
           run.forget()
         }
       }
-      const title=s.winner===s.id?(nextRound(run)?s.difficulty+' ✓ Done':'You win! All five difficulties cleared!'):result+' Good luck next time!'
+      const title=s.winner===s.id?(nextRound(run)?s.difficulty+' ✓ Done':'You win! All six difficulties cleared!'):result+' Good luck next time!'
       raceNotice(title+'\n'+roundCount(me)+(s.autoNext?' · Tydzy → '+s.autoNext:''))
     }else if(defeated){
       raceNotice('Good luck next time!\n'+roundCount(me)+' · Spectating until the next race')

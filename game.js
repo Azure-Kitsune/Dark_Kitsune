@@ -866,7 +866,7 @@ function fox(id){
   flat(g,ring,colors[id],0,.04,0,.87)
   return {g,body,id,card:document.querySelectorAll('.card')[id],get x(){return g.position.x},get z(){return g.position.z}}
 }
-const [mode,requested]=location.hash.slice(1).split('/')
+const [mode,requested]=location.hash.slice(1).replaceAll('%20',' ').split('/')
 const bonus=mode==='solo'&&Object.hasOwn(race.bonusLevels,requested)?race.bonusLevels[requested]:null
 for(const [key,level] of Object.entries(race.bonusLevels)){
   const link=document.createElement('a'),title=document.createElement('b'),info=document.createElement('small')
@@ -934,7 +934,7 @@ choices.forEach((button,i)=>{
   button.onclick=()=>selectDifficulty(button.value)
 })
 selectDifficulty(!mode?nextRound(runs[0])||'Easy':difficulty)
-if(!mode&&runs[0].done.size)$('#runTip').textContent='Solo · '+runs[0].done.size+' / 5 rounds done · Clear all five to win.'
+if(!mode&&runs[0].done.size)$('#runTip').textContent='Solo · '+runs[0].done.size+' / '+difficulties.length+' rounds done · Clear all six to win.'
 const lan=window.kitsuneRoom===true&&mode==='multi'
 const picking=!lan&&!['solo','duo'].includes(mode)
 document.body.classList.toggle('picking',picking)
@@ -1147,7 +1147,7 @@ function setupSkinScreen(){
   for(const link of [...modes,...$('#bonusLevels').children])link.onclick=event=>{
     event.preventDefault()
     destination=link
-    const [target,level]=link.hash.split('/')
+    const [target,level]=link.hash.replaceAll('%20',' ').split('/')
     tabs[1].hidden=target!=='#duo'
     fields[1].parentElement.hidden=tabs[1].hidden
     $('#nameFields span').textContent=target==='#duo'?'P1 name':target==='#multi'?'LAN nickname':'Your name'
@@ -1906,7 +1906,7 @@ function menu(winner,loss,tydzy=false){
   const complete=winner&&!nextDifficulty
   const title=complete?'You win!':difficulty+' ✓ Done'
   $('dialog h2').textContent=winner?(active.length===1?title:names[winner.id]+' · '+(complete?'Wins!':title)):loss?'Good luck next time!':'Paused'
-  $('dialog p').textContent=winner?(complete?'All five difficulties cleared!':'All 10 levels cleared. Next up: '+nextDifficulty):loss||'Finish all 10 levels to mark this round done.'
+  $('dialog p').textContent=winner?(complete?'All six difficulties cleared!':'All 10 levels cleared. Next up: '+nextDifficulty):loss||'Finish all 10 levels to mark this round done.'
   $('#roundResult').replaceChildren(...active.map(p=>{
     const result=document.createElement('section')
     result.textContent=(active.length>1?names[p.id]+' · ':'')+roundCount(p)+' · '+p.health+' HP'
@@ -2067,7 +2067,7 @@ function frame(now){
       if(remaining<=0)timeout()
     }
     // Keep fast thieves from crossing a player between collision checks.
-    const steps=difficulty==='Impossible'?Math.max(1,Math.ceil(frameSeconds/.025)):1
+    const steps=race.aiSpeed[difficulty]>=3?Math.max(1,Math.ceil(frameSeconds/.025)):1
     for(let i=0;i<steps&&!won;i++)step(frameSeconds/steps,now/1000)
   }
   last=now

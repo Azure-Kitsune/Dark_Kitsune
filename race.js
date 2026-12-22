@@ -181,7 +181,7 @@ const race = {
     p.score=p.skin==='Dark Kitsune'?Math.min(40,p.score-goal):0
     return false
   },
-  durations: {Easy:600000, OK:300000, Extreme:180000, Hacker:180000, Impossible:120000},
+  durations: {Easy:600000, OK:300000, Extreme:180000, Hacker:180000, Impossible:120000, 'Nearly Impossible':60000},
   afterTydzy(current,done){
     const order=Object.keys(this.durations)
     const index=order.indexOf(current)

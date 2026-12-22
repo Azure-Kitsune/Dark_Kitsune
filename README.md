@@ -1,4 +1,4 @@
-﻿# Dark_Kitsune
+# Dark_Kitsune
 
 Open index.html directly for solo or two players sharing a keyboard.
 
@@ -26,9 +26,9 @@ The server listens on all IPv4 interfaces on port 8080. Use a trusted private ne
 
 Run node test.cjs for the ten-client server test.
 
-Choose Easy (10 minutes), OK (5 minutes), Extreme (3 minutes), Hacker (3 minutes with two AI fruit thieves), or Impossible (2 minutes with thieves moving at triple Hacker speed). Both AI modes give each player 500 HP and deduct 10 HP per AI touch. The player who starts a LAN race sets the difficulty for everyone. Local play starts the clock on first movement and pauses it with Escape. LAN play starts the clock after the countdown.
+Choose Easy (10 minutes), OK (5 minutes), Extreme (3 minutes), Hacker (3 minutes with two AI fruit thieves), Impossible (2 minutes), or Nearly Impossible (1 minute). Impossible has triple-speed thieves. Nearly Impossible has no AI and uses standard Tydzy odds. Both AI modes give each player 500 HP and deduct 10 HP per AI touch. The player who starts a LAN race sets the difficulty for everyone. Local play starts the clock on first movement and pauses it with Escape. LAN play starts the clock after the countdown.
 
-Clear 10 levels before time runs out to finish one difficulty. Complete Easy, OK, Extreme, Hacker and Impossible to win the five-round challenge. Repeating a difficulty counts only once. Progress is saved in the current browser tab separately for solo, shared keyboard and LAN play. You start each run with 500 HP. Damage carries across all levels and difficulties. Fruit, skins and restarting a round never restore health. At zero HP you sit out the rest of the race. Death or a timeout resets the run. In multiplayer only the first player to finish earns the round.
+Clear 10 levels before time runs out to finish one difficulty. Complete Easy, OK, Extreme, Hacker, Impossible and Nearly Impossible to win the six-round challenge. Repeating a difficulty counts only once. Progress is saved in the current browser tab separately for solo, shared keyboard and LAN play. You start each run with 500 HP. Damage carries across all levels and difficulties. Fruit, skins and restarting a round never restore health. At zero HP you sit out the rest of the race. Death or a timeout resets the run. In multiplayer only the first player to finish earns the round.
 
 
 In both AI modes, one thief targets high-value fruit while the other cuts off the leading player. They accelerate each level. Impossible adds a 0.68-second pause after each theft to give players a chance to collect fruit between sprints.
