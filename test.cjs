@@ -9,6 +9,17 @@ const server=require('./server.cjs')
 const assert=require('node:assert/strict')
 const race=require('./race.js')
 const fruits=require('./fruits.js')
+const contestant={racing:true},opponent={racing:true,name:'Admin'}
+assert.equal(race.beatAdmin(contestant,[contestant,opponent]),false)
+opponent.admin=true
+assert.equal(race.beatAdmin(opponent,[contestant,opponent]),false)
+assert.equal(race.beatAdmin({racing:false},[opponent]),false)
+assert.equal(race.beatAdmin(contestant,[opponent]),true)
+assert.deepEqual(race.winTitles('solo','Easy',false,true),['First Victory'])
+assert.ok(race.winTitles('duo','Easy',false,true).includes('Admin Slayer'))
+const unlocks=new Set(['solo','duo','multi'].flatMap(mode=>
+  [...Object.keys(race.durations),...Object.keys(race.bonusLevels)].flatMap(level=>race.winTitles(mode,level,true,true))))
+assert.deepEqual(unlocks,new Set(Object.keys(race.titles)))
 assert.equal(race.bonusTarget('Rush',0),null)
 assert.equal(race.bonusTarget('Hunt',7),fruits.tiers.indexOf('God'))
 assert.deepEqual(Array.from({length:12},(_,i)=>race.bonusTarget('Rainbow',i)),[0,1,2,3,4,5,0,1,2,3,4,5])
@@ -181,9 +192,11 @@ for(const [skin,{ability,theme}] of Object.entries(race.collectionSkins)){
   near(race.speed(player,.01,0,6,false),race.speed(base,.01,0,6,false))
   near(race.reach(player),race.reach(base))
 }
-assert.equal(Object.keys(race.prices).length,124)
+assert.equal(Object.keys(race.prices).length,123)
 const starfire=racer('Starfire Kitsune')
-assert.equal(race.prices[starfire.skin],15000)
+assert.ok(Object.hasOwn(race.ownerSkins,starfire.skin))
+assert.equal(race.prices[starfire.skin],undefined)
+assert.equal(race.owns({owned:[starfire.skin]},starfire.skin),false)
 assert.equal(race.speed(starfire,.01,0,0,false),2*race.playerSpeed)
 assert.equal(race.reach(starfire),2.24)
 race.resetHealth(starfire,250)
@@ -282,10 +295,32 @@ server.listen(0,'127.0.0.1',async()=>{
     const response=await fetch(url+'/admin',{method:'POST',headers:{'Content-Type':'application/json','X-Kitsune-Owner':code},body:JSON.stringify({key,command,value,difficulty})})
     return response.json()
   }
-  async function play(msg){
-    return (await fetch(url+'/play',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(msg)})).json()
+  async function play(msg,cookie=''){
+    return (await fetch(url+'/play',{method:'POST',headers:{'Content-Type':'application/json',cookie},body:JSON.stringify(msg)})).json()
   }
   try{
+    async function saveSkin(value,code){
+      return fetch(url+'/admin',{method:'POST',headers:{'Content-Type':'application/json','X-Kitsune-Owner':code},body:JSON.stringify({command:'skin',value})})
+    }
+    const skin='Starfire Kitsune'
+    const saved=await saveSkin(skin,ownerCode)
+    assert.ok((await saved.json()).ok)
+    const header=saved.headers.get('set-cookie')
+    assert.match(header,/HttpOnly; SameSite=Strict; Max-Age=31536000/)
+    assert.ok(!header.includes(ownerCode))
+    const cookie=header.split(';')[0]
+    const page=async cookie=>(await fetch(url+'/',{headers:{cookie}})).text()
+    assert.ok((await page(cookie)).includes('window.savedOwnerSkin="Starfire Kitsune"'))
+    assert.ok(!(await page('')).includes('window.savedOwnerSkin'))
+    const denied=await fetch(url+'/admin',{method:'POST',headers:{'Content-Type':'application/json',cookie},body:JSON.stringify({command:'unlock'})})
+    assert.equal(denied.status,403)
+    for(const [token,choice,expected] of [[cookie,skin,skin],['',skin,'Wolf'],[cookie,'Comet Kitsune','Wolf'],[cookie,'','Wolf'],[cookie,skin,skin]]){
+      const joined=await play({join:true,skin:'Wolf',ownerSkin:choice},token)
+      assert.equal(joined.players.find(p=>p.id===joined.id).skin,expected)
+      await play({key:joined.key,leave:true})
+    }
+    assert.match((await saveSkin('',ownerCode)).headers.get('set-cookie'),/Max-Age=0/)
+    console.log('Remembered admin skin, reload, LAN rejoin and access checks passed')
     const skins=['Computer','AI','Fruit','Fire','Glitch','Glacier Stag','Circuit Lynx','Solar Kitsune','Royal Kitsune','Mutated Kitsune']
     const clients=await Promise.all(skins.map(skin=>play({join:true,skin,alternate:skin==='Glitch'})))
     assert.equal(new Set(clients.map(c=>c.id)).size,10)
@@ -333,12 +368,13 @@ server.listen(0,'127.0.0.1',async()=>{
     await Promise.all(clients.map(c=>play({key:c.key,leave:true})))
     await wait(100)
     const host=await play({join:true})
-    const guest=await play({join:true,skin:'Nebula Kitsune'})
+    const guest=await play({join:true,skin:'Starfire Kitsune'})
     const seat=guest.players.find(p=>p.id===guest.id).seat
     const gift={seat,kind:'tokens',amount:250}
     assert.ok((await admin(host.key,'gift',gift,null,'')).error)
     assert.ok((await admin(host.key,'gift',{...gift,amount:-1})).error)
     assert.ok((await admin(host.key,'gift',{seat,kind:'skin',amount:'Comet Kitsune'})).error)
+    assert.ok((await admin(host.key,'gift',{seat,kind:'skin',amount:'Starfire Kitsune'})).error)
     assert.ok((await admin(host.key,'gift',gift)).ok)
     assert.ok((await admin(host.key,'gift',{seat,kind:'skin',amount:'alt:Wolf'})).ok)
     assert.equal((await play({key:host.key})).gift,undefined)
@@ -399,7 +435,24 @@ server.listen(0,'127.0.0.1',async()=>{
     assert.equal(finalRound.difficulty,'Nearly Impossible')
     assert.equal(finalRound.remaining,60000)
     assert.deepEqual(finalRound.bots,[])
-    assert.ok((await admin(host.key,'end')).ok)
+    // Give the guest one guaranteed winning pickup after the real countdown.
+    const originalReach=race.reach,originalPickup=race.pickup
+    try{
+      race.reach=p=>p.id===guest.id?100:0
+      race.pickup=p=>originalPickup.call(race,p,fruits.tydzy,null)
+      await wait(3200)
+      const victory=await play({key:guest.key,title:'First Victory'})
+      assert.equal(victory.winner,guest.id)
+      assert.equal(victory.beatAdmin,true)
+      const other=await play({key:host.key,title:'Fake title'})
+      assert.ok(!other.beatAdmin)
+      assert.equal(other.players.find(p=>p.id===host.id).title,'')
+      assert.equal(other.players.find(p=>p.id===guest.id).title,'First Victory')
+    }finally{
+      race.reach=originalReach
+      race.pickup=originalPickup
+    }
+    console.log('LAN admin victory and leaderboard titles passed')
     assert.ok((await admin(host.key,'kick',guest.id)).ok)
     assert.ok((await play({key:guest.key})).removed)
     console.log('Owner controls passed')

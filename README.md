@@ -16,6 +16,8 @@ Earn Kitsune Tokens with Mythical (1), Legendary (2), God (3), Haker (6) and Tyd
 
 ### Owner controls
 
+Equip an admin skin once on localhost to remember it in that browser for up to a year. Player 1 can switch back to it in the Original collection. Equip Original skin in the admin panel to forget it. Clearing cookies or replacing the owner code also revokes the saved skin. Other controls still require the private code after a reload.
+
 Double-click Admin.cmd under the Windows account running the server. Keep the code private. In a race or lobby on localhost, press F8 and paste it. Close hides the panel. Lock controls or reload to sign out. The code lives in %LOCALAPPDATA%\.dark-kitsune\owner.txt. Anyone sharing this Windows account can read it. To replace it, rename that file and run Admin.cmd again.
 
 Spawn fruit replaces a random-position fruit, Give me tokens credits P1, and Add seconds extends the clock. In LAN mode the host can also start a race, end it without declaring a winner, or disconnect a player. A kicked player can join again. Local saves remain editable on each computer.

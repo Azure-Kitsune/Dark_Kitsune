@@ -242,8 +242,172 @@ for(const x of [-15,-10,-5,0,5,10,15]){
     }
   }
 }
+const harbor=group(scene,0,0,0),cove=group(scene,0,0,0)
+const cupcakes=group(scene,0,0,0),meadow=group(scene,0,0,0)
+Object.assign(landmarks,{'Neon Harbor':harbor,'Coral Cove':cove,'Cupcake Hills':cupcakes,'Daisy Meadow':meadow})
+const rushArena=landmarks['Kitsune Rush']=group(scene,0,0,0)
+const sceneryGroups=[grove,...Object.values(landmarks)]
+const cylinder=new T.CylinderGeometry(.5,.5,1,16)
+const signalLights=[]
+// Roof bands and window strips keep the skyline readable from above.
+for(let i=-9;i<=9;i++){
+  const h=2.1+((i+9)*7%11)*.35
+  const tower=group(harbor,i*2.05,-1.22,-11.3-Math.abs(i%2))
+  const neon=['51edff','ff57c4','b595ff'][(i+9)%3]
+  mesh(tower,box,'#5789bc',0,h/2,0,1.83,h,2.16)
+  mesh(tower,box,neon,0,h,0,1.87,.095,2.2)
+  mesh(tower,box,'#88bed9',0,h+.15,0,1.52,.24,1.8)
+  for(let y=1;y<h-.3;y+=.62)mesh(tower,box,neon,0,y,1.09,1.33,.11,.03)
+  if(i%3===0){
+    mesh(tower,box,'#7765aa',0,h+.78,0,.065,1.13,.065)
+    signalLights.push(mesh(tower,ball,'ff406e',0,h+1.36,0,.17))
+  }
+}
+const beacon=group(cove,0,0,-10.4)
+mesh(beacon,ball,'#9a716d',0,-.78,0,5.6,2.5,3.5)
+for(let i=0;i<5;i++)mesh(beacon,cylinder,i%2?'#eb4634':'#ffefc9',0,.48+i*.67,0,1.85-i*.16,.68,1.85-i*.16)
+mesh(beacon,cylinder,'#294257',0,3.62,0,1.93,.23,1.93)
+mesh(beacon,cylinder,'fff099',0,4.09,0,1.1,.74,1.1)
+mesh(beacon,cone,'#d33f34',0,4.88,0,2,.97,2)
+const capGeo=new T.SphereGeometry(.5,16,8,0,Math.PI*2,0,Math.PI/2)
+const wrapper=new T.CylinderGeometry(1.74,1.22,1.9,18)
+for(const sign of [-1,1]){
+  for(const z of [-7,-2,3,8]){
+    const dock=group(harbor,sign*16,-.3,z)
+    mesh(dock,box,'#1b2148',0,0,0,2.1,1.8,4.91)
+    mesh(dock,box,sign<0?'40eaff':'fb54d2',0,.94,0,1.85,.1,4.55)
+    mesh(dock,box,'#322e66',0,1.02,0,1.6,.1,4.31)
+    for(const dz of [-1,0,1])mesh(dock,box,'a5faff',0,1.095,dz,.62,.06,.12).rotation.y=sign*.55
+  }
+  for(const [x,z] of [[5,-10],[11,-10],[16.7,-7],[16.8,0],[16.7,6]]){
+    const palm=group(cove,sign*x,0,z)
+    mesh(palm,ball,'#f6cd87',0,-.94,0,4.3,2.22,3.8)
+    mesh(palm,trunk,'#a45635',.24*sign,1.2,0,.96,2.63,.96).rotation.z=-sign*.21
+    for(let j=0;j<8;j++){
+      const leaf=group(palm,.5*sign,2.45,0)
+      leaf.rotation.y=j*Math.PI/4
+      mesh(leaf,crown,j%2?'#1ba17b':'#65ce67',0,.04,.76,.62,.23,1.86).rotation.x=j%2?.31:-.18
+    }
+    for(let j=0;j<3;j++)mesh(palm,ball,'#854727',.5*sign+.23*(j-1),2.2,.19,.31)
+    for(let j=0;j<4;j++)mesh(palm,gem,'#fa7668',-.86*sign,.33,.29*j,.32,1.04,.35).rotation.z=sign*(.2+j*.16)
+  }
+  for(const [x,z,h] of [[4,-12,4.8],[12,-12,3],[18,-5,3.5],[18,5,2.8]]){
+    const cake=group(cupcakes,sign*x,-1.2,z)
+    cake.scale.setScalar(.7+h*.13)
+    mesh(cake,wrapper,'#eda85c',0,.95,0,1)
+    mesh(cake,capGeo,x===12?'#ad89fa':z>0?'#6dddbf':'#ff90bc',0,1.88,0,3.8,2.8,3.8)
+    mesh(cake,ball,'#ff3156',0,3.42,0,.76)
+    for(let j=0;j<12;j++){
+      const a=j*Math.PI/6
+      mesh(cake,box,j%2?'fff4bd':'95ffff',1.19*Math.cos(a),2.98,1.19*Math.sin(a),.14,.13,.34).rotation.y=a*2
+    }
+  }
+  for(let i=0;i<14;i++){
+    const x=i<6?1.4+i*2.65:16.5+(i%2)*.65
+    const z=i<6?-10.4-i%2:-9+(i-6)*2.5
+    const cap=group(meadow,sign*x,0,z),size=.75+(i*7%5)*.21
+    cap.scale.setScalar(size)
+    mesh(cap,ball,'#72be59',0,-.76,0,2.8,2.17,2.54)
+    mesh(cap,trunk,'#539b45',0,.85,0,.65,1.47,.65)
+    const flower=group(cap,0,1.6,0)
+    flower.rotation.x=.48
+    mesh(flower,ball,'#ffb72b',0,.08,0,.81,.48,.81)
+    for(let j=0;j<8;j++){
+      const a=j*Math.PI/4
+      mesh(flower,crown,i%3?'#fffdf4':'#ffabd0',.66*Math.sin(a),0,.66*Math.cos(a),.52,.26,1.04).rotation.y=a
+    }
+  }
+}
+function driftingLights(parent,color,count){
+  const positions=[]
+  for(let i=0;i<count;i++){
+    const side=i%2?1:-1
+    positions.push(side*(i%3?rand(15.5,20):rand(0,15)),rand(0,4),i%3?rand(-9,9):rand(-13,-9))
+  }
+  const geometry=new T.BufferGeometry()
+  geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3))
+  const lights=new T.Points(geometry,new T.PointsMaterial({color,size:8,map:haloMaterial.map,transparent:true,depthWrite:false,blending:T.AdditiveBlending}))
+  parent.add(lights)
+  return lights
+}
+// Face the mascot toward the elevated race camera.
+const rushFox=group(rushArena,0,1.1,-10.55)
+rushFox.rotation.x=-.8
+const rushTails=[],rushTrails=[]
+for(let i=-4;i<=4;i++){
+  const tail=group(rushFox,0,-.28,-.52)
+  tail.rotation.z=i*.4
+  mesh(tail,crown,i%2?'#127bff':'#08e8ff',0,2,0,1.16,3.15,.85)
+  mesh(tail,cone,'#fff0c2',0,3.59,0,.8,1.02,.64).rotation.z=-.15
+  rushTails.push(tail)
+}
+mesh(rushFox,crown,'#00dfff',0,0,0,3.22,2.64,1.62)
+for(const s of [-1,1]){
+  mesh(rushFox,cone,'#00dfff',s*1.02,1.15,0,1.32,1.9,.87).rotation.z=-s*.27
+  mesh(rushFox,cone,'90faff',s*1.05,1.23,.27,.8,1.19,.47).rotation.z=-s*.27
+  mesh(rushFox,crown,'#fff2cf',s*.59,-.49,.5,1.84,1.27,.75).rotation.z=s*.33
+  mesh(rushFox,ball,'351833',s*.62,.13,.814,.38,.55,.2)
+  mesh(rushFox,ball,'ffffff',s*.62-.05,.23,.914,.12)
+  mesh(rushFox,crown,'ff9279',s*.96,-.21,.877,.42,.17,.08)
+}
+mesh(rushFox,ball,'391932',0,-.32,.93,.31,.2,.17)
+mesh(rushFox,gem,'fff0aa',0,.74,.67,.29,.57,.13)
+const rushBanner=texture(1024,160,(ctx,w,h)=>{
+  ctx.fillStyle='#273b77'
+  ctx.fillRect(0,0,w,h)
+  ctx.fillStyle='#fff9df'
+  for(let x=0;x<4;x++)for(let y=0;y<5;y++)if((x+y)%2===0){
+    ctx.fillRect(x*32,y*32,32,32)
+    ctx.fillRect(w-(x+1)*32,y*32,32,32)
+  }
+  ctx.textAlign='center'
+  ctx.font='italic 900 80px Arial'
+  ctx.fillText('KITSUNE RUSH',w/2,114)
+})
+const rushSign=new T.Mesh(plane,new T.MeshBasicMaterial({map:rushBanner}))
+rushSign.scale.set(8,1.25,1)
+rushSign.position.set(0,.39,-9.24)
+rushSign.rotation.x=-.8
+rushArena.add(rushSign)
+mesh(rushArena,crown,'#fbd378',0,.033,.35,1.52,.024,1.16)
+for(const s of [-1,1]){
+  mesh(rushArena,crown,'#fbd378',s*.35,.033,-.76,.53,.024,.72)
+  mesh(rushArena,crown,'#fbd378',s*.98,.033,-.23,.46,.024,.67).rotation.y=-s*.48
+}
+for(const s of [-1,1]){
+  mesh(rushArena,box,'#364d87',s*16,-.42,0,1.95,1.86,18.3)
+  for(const offset of [-.91,.91])mesh(rushArena,box,'ffe185',s*16+offset,.56,0,.13,.12,18.3)
+  for(let i=0;i<10;i++){
+    const arrow=group(rushArena,s*16,.61,0)
+    for(const side of [-1,1])mesh(arrow,box,i%3?'76faff':'ffe185',side*.32,0,0,.88,.08,.24).rotation.y=-side*.65
+    rushTrails.push(arrow)
+  }
+  for(let i=0;i<6;i++){
+    const x=s*(5.3+i*1.86)
+    mesh(rushArena,cylinder,'#f2c572',x,.38,-9.8,.12,3.35,.12)
+    mesh(rushArena,ball,'fff2a1',x,2.09,-9.8,.23)
+    mesh(rushArena,cone,['#ff645c','#ffbd2d','#29c8c9'][i%3],x+s*.68,1.49,-9.8,1.03,1.46,.14).rotation.z=-s*Math.PI/2
+  }
+}
+const fireflies=driftingLights(meadow,0xfff596,96)
+function animateScenery(t){
+  if(rushArena.visible){
+    rushTails.forEach((tail,i)=>tail.rotation.z=(i-4)*.4+.055*Math.sin(2.5*t+i*.65))
+    rushTrails.forEach((arrow,i)=>arrow.position.z=8.75-(i%10*1.75+t*3.5)%17.5)
+  }
+  if(harbor.visible)signalLights.forEach((light,i)=>light.visible=Math.sin(t*3+i)>.1)
+  if(meadow.visible){
+    fireflies.position.set(.32*Math.cos(t),.24*Math.sin(t*1.7),.28*Math.sin(t))
+    fireflies.material.opacity=.74+.25*Math.cos(t*2)
+  }
+}
 // Only recolor scenery materials. Fruit and player colors stay consistent.
 const themes={
+  'Kitsune Rush':['82dbff','40bacc','c8fbff','354d81','53ae9e','5bc5af','439789','ffdf82','00dfff','ffe185','ff645c','ffefab'],
+  'Neon Harbor':['78cdfc','438eca','80dfff','41669b','688ac2','48356b','211e40','36bfae','51edff','ff57c4','b595ff','82ddff'],
+  'Coral Cove':['1d8299','259bac','54c8bd','ad7353','dfb679','ead697','ba9358','fcebc2','ff8164','189469','62bd62','ffdf89'],
+  'Cupcake Hills':['ffcee2','fa9dcf','fff4c5','b77193','e59ca6','653938','421d21','fff7cf','ff8239','ce3824','ffba2c','ff912f'],
+  'Daisy Meadow':['9ee6ff','55bec5','a8eeee','5d9944','84c461','32455c','122532','ffe68d','fffabc','23cfae','8157de','baff97'],
   'Royal Castle':['201638','3a285b','75467e','393456','515377','606388','484963','b69c78','c2b4dc','755bb8','9173bc','ffe497'],
   'Sun Pyramids':['522838','913e37','ce6c34','743f30','aa6941','b77948','965636','edbb6d','ffdf73','d78741','ab5c35','ffdf73'],
   'Crystal Cave':['100e30','271952','41317b','26194c','353462','433d76','292953','719fc9','62faff','ae75ff','488dff','62faff'],
@@ -252,22 +416,27 @@ const themes={
   'Ember Vale':['351426','612437','983c30','391e2a','6a3932','754335','562c32','b06936','ffca5a','f26431','ff9635','ff9345'],
   'Jade Forest':['082a29','12423a','1d5847','12342c','25523a','316445','214a35','529469','abed70','308463','65c976','d5ff79']
 }
-for(const decor of [grove,castle,desert,cavern])decor.traverse(m=>{
+for(const decor of sceneryGroups)decor.traverse(m=>{
   if(m.isMesh&&!m.isInstancedMesh)m.castShadow=m.receiveShadow=true
 })
 const surfaces=['182749','293d67','#212245','#255255','#30615c','#23494f','#356769','#ff83ac','#c74480','#e55a91','ffca75']
 function setScenery(name){
   const active=landmarks[name]||grove
-  for(const decor of [grove,castle,desert,cavern]) decor.visible=decor===active
+  for(const decor of sceneryGroups) decor.visible=decor===active
   const palette=themes[name]
   renderer.setClearColor('#'+palette[0])
   surfaces.forEach((key,i)=>mats[key]?.color.set('#'+palette[i+1]))
-  const surface=active===castle?'stone':name==='Frost Lake'?'water':active===grove?'grass':'sand'
+  const surface=name==='Frost Lake'?'water':[castle,harbor,cupcakes].includes(active)?'stone':[grove,meadow,rushArena].includes(active)?'grass':'sand'
   ground.material.map=terrain[surface]??=grain(surface)
   moon.color.set(active===desert?0xffd394:active===cavern||name==='Frost Lake'?0xc1ddff:0xffebcd)
+  if(active===meadow||active===harbor)moon.color.set(0xfff9ea)
   moon.shadow.needsUpdate=true
   haloMaterial.color.set('#'+palette[11])
   rock.color.set(active===desert?'#a75b39':active===cavern?'#544580':name==='Frost Lake'?'#97b3c7':'#655e70')
+  if(active===cove)rock.color.set('#cb966a')
+  if(active===cupcakes)rock.color.set('#ffceaa')
+  if(active===meadow)rock.color.set('#89ba50')
+  if(active===rushArena)rock.color.set('#ffb751')
   for(const button of $('#scenery').children)button.setAttribute('aria-pressed',button.textContent===name)
   try{sessionStorage.setItem('kitsune-background',name)}catch{}
 }
@@ -281,7 +450,9 @@ for(const [name,palette] of Object.entries(themes)){
 }
 let savedTheme
 try{savedTheme=sessionStorage.getItem('kitsune-background')}catch{}
-setScenery(Object.hasOwn(themes,savedTheme)?savedTheme:'Moonlit Grove')
+if(savedTheme==='Lava Crater')savedTheme='Cupcake Hills'
+if(savedTheme==='Glowcap Woods')savedTheme='Daisy Meadow'
+setScenery(Object.hasOwn(themes,savedTheme)?savedTheme:'Daisy Meadow')
 $('#preview').onclick=()=>{
   const preview=$('#choices').classList.toggle('preview')
   $('#preview').textContent=preview?'Back to menu':'Preview arena'
@@ -1152,6 +1323,26 @@ function readWallet(id){
   return {coins:0,owned:[],separateLooks:true}
 }
 const wallets=[readWallet(0),readWallet(1)]
+const titleBooks=wallets.map((_,id)=>{
+  let saved
+  try{saved=JSON.parse(localStorage.getItem('kitsune-titles-'+id))}catch{}
+  const earned=Object.keys(race.titles).filter(name=>Array.isArray(saved?.earned)&&saved.earned.includes(name))
+  return {earned,selected:earned.includes(saved?.selected)?saved.selected:''}
+})
+function saveTitles(id){
+  try{
+    localStorage.setItem('kitsune-titles-'+id,JSON.stringify(titleBooks[id]))
+    return true
+  }catch{return false}
+}
+function awardTitles(id,level,complete=false,beatAdmin=false){
+  const book=titleBooks[id]
+  const added=race.winTitles(mode,level,complete,beatAdmin).filter(title=>!book.earned.includes(title))
+  if(!added.length)return ''
+  if(!book.earned.length)book.selected=added.at(-1)
+  book.earned.push(...added)
+  return 'Titles unlocked · '+added.join(' · ')+(saveTitles(id)?'':' (could not save)')
+}
 let ownerUnlocked=false
 function tokenAmount(n,more=false){
   return BigInt(n).toLocaleString()+(more?' more':'')+' Kitsune Token'+(BigInt(n)===1n?'':'s')
@@ -1180,8 +1371,15 @@ function earnCoins(id,amount,vaultReward=false){
   saveWallet(id)
   showCoins(id)
 }
+const savedOwnerSkin=Object.hasOwn(race.ownerSkins,window.savedOwnerSkin)?window.savedOwnerSkin:''
+function chooseOwnerSkin(name){
+  outfits[0].ownerSkin=name
+  try{localStorage.setItem('kitsune-regular-only',name?'false':'true')}catch{}
+}
 for(const [id,outfit] of outfits.entries()){
+  if(id===0)outfit.ownerSkin=savedOwnerSkin
   try{
+    if(id===0&&localStorage.getItem('kitsune-regular-only')==='true')outfit.ownerSkin=''
     outfit.name=race.nickname(localStorage.getItem('kitsune-'+id+'-name'))
     const saved=localStorage.getItem('kitsune-'+id+'-skin')
     const alt=Object.hasOwn(variants,saved)&&localStorage.getItem('kitsune-'+id+'-alternate')==='true'
@@ -1191,12 +1389,30 @@ for(const [id,outfit] of outfits.entries()){
     }
   }catch{}
   if(!lan&&outfit.name)names[id]=outfit.name
-  dress(players[id],outfit.skin,outfit.alternate)
+  dress(players[id],outfit.ownerSkin||outfit.skin,!outfit.ownerSkin&&outfit.alternate)
 }
 if(picking)setupSkinScreen()
 function setupSkinScreen(){
   const screen=$('#skins'), grid=$('#wardrobe'), tabs=document.querySelectorAll('#skinPlayers button')
   let destination, current=0, variantView=false
+  const titlePicker=$('#playerTitle')
+  titlePicker.onchange=()=>{
+    titleBooks[current].selected=titlePicker.value
+    message.textContent=saveTitles(current)?'':'Could not save title.'
+  }
+  function showTitles(id){
+    const {earned,selected}=titleBooks[id]
+    titlePicker.replaceChildren(new Option('No title',''),...earned.map(name=>new Option(name,name)))
+    titlePicker.value=selected
+    $('#titleCount').textContent='How to earn titles · '+earned.length+' / '+Object.keys(race.titles).length+' unlocked'
+    $('#titleList').replaceChildren(...Object.entries(race.titles).map(([name,rule])=>{
+      const row=document.createElement('div')
+      const unlocked=earned.includes(name)
+      row.classList.toggle('earned',unlocked)
+      row.textContent=(unlocked?'✓ ':'🔒 ')+name+' — '+rule
+      return row
+    }))
+  }
   const toggle=$('#variantToggle')
   const collection=$('#collection')
   for(const theme of Object.keys(race.collections)){
@@ -1209,6 +1425,14 @@ function setupSkinScreen(){
   let pending=null
   $('#rewardList').textContent='Kitsune Tokens per fruit · '+fruitRules.tiers.map((name,i)=>name+' '+fruitRules.coins[i]).join('  |  ')
   function equip(name){
+    if(current===0){
+      chooseOwnerSkin(name===savedOwnerSkin?name:'')
+      if(outfits[0].ownerSkin){
+        dress(players[0],name)
+        selectPlayer(0)
+        return
+      }
+    }
     outfits[current].skin=name
     outfits[current].alternate=variantView
     dress(players[current],name,variantView)
@@ -1247,7 +1471,7 @@ function setupSkinScreen(){
       try{localStorage.setItem('kitsune-'+id+'-name',outfits[id].name)}catch{}
     }
   })
-  function selectPlayer(id,alt=!!outfits[id].alternate,theme=race.collectionSkins[outfits[id].skin]?.theme||''){
+  function selectPlayer(id,alt=!outfits[id].ownerSkin&&!!outfits[id].alternate,theme=race.collectionSkins[outfits[id].ownerSkin||outfits[id].skin]?.theme||''){
     collection.value=theme
     variantView=alt
     toggle.setAttribute('aria-pressed',alt)
@@ -1258,6 +1482,7 @@ function setupSkinScreen(){
       grid.dataset.page=page
     }
     current=id
+    showTitles(id)
     pending=null
     buy.hidden=true
     message.textContent=''
@@ -1265,13 +1490,15 @@ function setupSkinScreen(){
     showCoins(id)
     screen.style.setProperty('--player','#'+colors[id])
     tabs.forEach((tab,i)=>{
-      tab.textContent='P'+(i+1)+' · '+label(outfits[i].skin,outfits[i].alternate)
+      tab.textContent='P'+(i+1)+' · '+(outfits[i].ownerSkin||label(outfits[i].skin,outfits[i].alternate))
       tab.setAttribute('aria-pressed',i===id)
     })
     for(const button of grid.children){
       const name=button.value,key=shopKey(name,button.dataset.alt==='true'),price=race.prices[key]
       button.hidden=button.dataset.alt!==String(alt)||shop.getAttribute('aria-pressed')==='true'&&!price
-      button.setAttribute('aria-pressed',name===outfits[id].skin&&button.dataset.alt===String(!!outfits[id].alternate))
+      if(name===savedOwnerSkin&&id!==0)button.hidden=true
+      const equipped=outfits[id].ownerSkin||shopKey(outfits[id].skin,outfits[id].alternate)
+      button.setAttribute('aria-pressed',key===equipped)
       if(price){
         const cost=button.querySelector('b'),owned=race.owns(wallets[id],key)
         cost.classList.toggle('tokenPrice',!owned)
@@ -1288,20 +1515,20 @@ function setupSkinScreen(){
     const size=renderer.getDrawingBufferSize(new T.Vector2())
     renderer.setViewport(0,0,320/renderer.getPixelRatio(),260/renderer.getPixelRatio())
     for(const name of Object.keys(alt?variants:coats)){
-      if(Object.hasOwn(race.ownerSkins,name))continue
+      if(Object.hasOwn(race.ownerSkins,name)&&name!==savedOwnerSkin)continue
       if((race.collectionSkins[name]?.theme||'')!==theme)continue
       const title=label(name,alt)
       const button=document.createElement('button'),canvas=document.createElement('canvas')
       canvas.width=320
       canvas.height=260
-      const zoom=name==='Starfire Kitsune'?1.24:1
-      lens.zoom=1/zoom
+      const starfire=name==='Starfire Kitsune'
+      lens.zoom=starfire?1/1.24:1
       lens.updateProjectionMatrix()
-      lens.position.set(name==='Starfire Kitsune'?-5:5,name==='Starfire Kitsune'?4.6:name.endsWith('Kitsune')?8:3.2,6)
+      lens.position.set(starfire?-5:5,starfire?4.6:name.endsWith('Kitsune')?8:3.2,6)
       lens.lookAt(0,.85,0)
-      if(name==='Starfire Kitsune')lens.translateX(-.57).translateY(.37)
+      if(starfire)lens.translateX(-.57).translateY(.37)
       const model=animal(stage,name,alt)
-      if(name==='Starfire Kitsune')model.animate(0,false)
+      if(starfire)model.animate(0,false)
       renderer.render(stage,lens)
       canvas.getContext('2d').drawImage(renderer.domElement,0,size.y-260,320,260,0,0,320,260)
       stage.remove(model.root)
@@ -1316,16 +1543,16 @@ function setupSkinScreen(){
         detail.append(animal,document.createElement('br'),
           skin.ability+' ability · '+race.abilities[skin.ability],document.createElement('br'),
           skin.theme+' bonus · '+race.themeAbilities[skin.theme])
-      }else detail.textContent=(alt?name+' / ':'')+race.abilities[name]
-      button.title=alt?title+' / '+name:skinDetails[name]||title+' · '+race.abilities[name]
+      }else detail.textContent=(alt?name+' / ':'')+(race.ownerSkins[name]||race.abilities[name])
+      button.title=alt?title+' / '+name:skinDetails[name]||title+' · '+detail.textContent
       button.append(canvas,alt?title:name==='Kitsune'?'Nine-tail Kitsune':name,detail)
       const cost=document.createElement('b')
       const key=shopKey(name,alt),price=race.prices[key]
-      if(!price)cost.textContent='Free'
+      if(!price)cost.textContent=name===savedOwnerSkin?'Admin':'Free'
       button.append(cost)
       button.onclick=()=>{
         const wallet=wallets[current]
-        if(race.owns(wallet,key))return equip(name)
+        if(current===0&&name===savedOwnerSkin||race.owns(wallet,key))return equip(name)
         const missing=price-wallet.coins
         pending=name
         message.textContent=missing>0?title+' · Need '+tokenAmount(missing,true):'Unlock this look'
@@ -1954,7 +2181,7 @@ function renderHighlight(now){
   // Cut away only scenery that passes directly between the lens and the racer.
   replayCamera.updateMatrixWorld()
   const occluders=new Set()
-  const decor=[grove,castle,desert,cavern].find(g=>g.visible)
+  const decor=sceneryGroups.find(g=>g.visible)
   if(decor&&lift>0){
     sightLine.far=replayCamera.position.distanceTo(focus)-.55
     for(const u of [-.12,0,.12]){
@@ -1983,7 +2210,8 @@ function showTimer(ms,level=bonus?.name||difficulty){
 }
 function roundCount(p){
   const run=runs[lan?0:p.id]
-  return 'Rounds cleared: '+run.done.size+' / '+difficulties.length
+  const title=titleBooks[lan?0:p.id].selected
+  return (title?title+' · ':'')+'Rounds cleared: '+run.done.size+' / '+difficulties.length
 }
 function raceNotice(text){
   const notice=$('#raceNotice')
@@ -2005,7 +2233,7 @@ function update(p){
   if(bonus){
     const target=race.bonusTarget(requested,p.bonusCount)
     const label=p.card.querySelector('.rounds')
-    label.textContent=target===null?'Grab any fruit':'Target · '+tiers[target]
+    label.textContent=[titleBooks[p.id].selected,target===null?'Grab any fruit':'Target · '+tiers[target]].filter(Boolean).join(' · ')
     label.style.color=target===null?'white':'#'+tints[target]
     p.card.querySelector('span').textContent=bonus.name+' · '+p.bonusCount+'/'+bonus.goal
     p.card.querySelector('.track div').style.width=100*p.bonusCount/bonus.goal+'%'
@@ -2086,6 +2314,8 @@ function menu(winner,loss,tydzy=false){
       earnCoins(0,bonus.reward)
       const added=BigInt(wallets[0].coins)-before
       result='+'+tokenAmount(added)+(added<BigInt(bonus.reward)?' · Balance limit reached':'')
+      const unlock=awardTitles(0,requested)
+      if(unlock)result+=' · '+unlock
     }
     $('#roundResult').textContent=result
     $('#restart').textContent=won?'Play again':'Restart'
@@ -2097,6 +2327,7 @@ function menu(winner,loss,tydzy=false){
   nextDifficulty=winner?nextRound(runs[winner.id]):loss?'Easy':difficulty
   if(tydzy)nextDifficulty=race.afterTydzy(difficulty,runs[winner.id].done)
   const complete=winner&&!nextDifficulty
+  const unlock=winner?awardTitles(winner.id,difficulty,complete,winner.id===1&&ownerUnlocked):''
   const title=complete?'You win!':difficulty+' ✓ Done'
   $('dialog h2').textContent=winner?(active.length===1?title:names[winner.id]+' · '+(complete?'Wins!':title)):loss?'Good luck next time!':'Paused'
   $('dialog p').textContent=winner?(complete?'All six difficulties cleared!':'All 10 levels cleared. Next up: '+nextDifficulty):loss||'Finish all 10 levels to mark this round done.'
@@ -2104,6 +2335,7 @@ function menu(winner,loss,tydzy=false){
     const result=document.createElement('section')
     result.textContent=(active.length>1?names[p.id]+' · ':'')+roundCount(p)+' · '+p.health+' HP'
     result.append(checklist(runs[p.id]))
+    if(p===winner&&unlock)result.append(unlock)
     if(loss||(won&&p.failedRun)||complete)runs[p.id].clear()
     return result
   }))
@@ -2265,6 +2497,7 @@ function frame(now){
   }
   last=now
   water.material.map.offset.x=now*.000003
+  animateScenery(now/1000)
   if(!playback&&!passage)renderer.render(scene,camera)
   requestAnimationFrame(frame)
 }
@@ -2287,7 +2520,15 @@ if(!picking&&['localhost','127.0.0.1','[::1]'].includes(location.hostname)){
     $('#giftSkin').add(new Option(giftSkinName(key),key))
   }
   const ownerSkin=$('#ownerSkin')
+  const ownerTitle=$('#ownerTitle')
+  ownerTitle.onchange=()=>{
+    if(!ownerUnlocked)return
+    titleBooks[0].selected=ownerTitle.value
+    status.textContent=saveTitles(0)?'Title updated.':'Title changed for this session only.'
+    if(!lan)update(players[0])
+  }
   for(const name of Object.keys(race.ownerSkins))ownerSkin.add(new Option(name,name))
+  ownerSkin.value=outfits[0].ownerSkin||''
   ownerSkin.onchange=()=>{
     $('#ownerAbility').textContent=race.ownerSkins[ownerSkin.value]||'Return to your regular skin.'
   }
@@ -2356,12 +2597,17 @@ if(!picking&&['localhost','127.0.0.1','[::1]'].includes(location.hostname)){
       await request('unlock',null,secret)
       code=secret
       ownerUnlocked=true
+      const book=titleBooks[0]
+      book.earned=Object.keys(race.titles)
+      ownerTitle.replaceChildren(new Option('No title',''),...book.earned.map(name=>new Option(name,name)))
+      ownerTitle.value=book.selected
+      const saved=saveTitles(0)
       showCoins(0)
       login.hidden=true
       actions.hidden=false
       commandLine.focus({preventScroll:true})
       panel.scrollTop=0
-      status.textContent='Unlocked · No admin token limit'
+      status.textContent='Unlimited tokens · All '+book.earned.length+' titles unlocked'+(saved?'':' for this session only')
     }catch(err){status.textContent=err.message}
   }
   $('#ownerCommand').onsubmit=e=>{
@@ -2442,7 +2688,8 @@ if(!picking&&['localhost','127.0.0.1','[::1]'].includes(location.hostname)){
         status.textContent='Gift sent · '+label
         return
       }
-      await request(lan?command:'unlock',value)
+      await request(lan||command==='skin'?command:'unlock',value)
+      if(command==='skin')chooseOwnerSkin(value)
       if(!lan){
         if(command==='skin')dress(players[0],value||outfits[0].skin,!value&&!!outfits[0].alternate)
         if(command==='tokens')earnCoins(0,value)

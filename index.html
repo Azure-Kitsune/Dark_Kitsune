@@ -94,18 +94,25 @@ footer small{display:block;letter-spacing:0;margin-top:2px}
 #timer:before{content:attr(data-level);font:600 12px Segoe UI,sans-serif;display:block;text-align:center}
 @media(max-width:640px){#difficulty{display:grid;grid-template-columns:1fr 1fr}}
 #choices{align-content:safe center;background:linear-gradient(#080e2199,#080e21c9)}
-#scenery{display:flex;justify-content:center;gap:8px;flex-wrap:wrap}
+#scenery{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;width:min(100%,850px)}
+#scenery button{flex:0 0 128px}
 #scenery button{border:2px solid #ffffff30;padding:6px 12px;background:#10182e;font-size:13px}
 #scenery button[aria-pressed=true]{border-color:#ffac88}
 #scenery button::before{content:"";display:block;height:26px;min-width:65px;margin-bottom:4px;border-radius:6px;background:radial-gradient(circle at 16% 45%,var(--leaf) 0 12%,transparent 13%),radial-gradient(circle at 84% 52%,var(--leaf) 0 10%,transparent 11%),linear-gradient(var(--sky) 55%,var(--field) 56%)}
 #scenery button[data-landmark]::before{background:var(--leaf)}
+#scenery [data-landmark="Kitsune Rush"]::before{content:"🦊";font-size:18px;background:linear-gradient(110deg,#ffba4a 25%,#84efff 25% 75%,#ffba4a 75%)}
+#scenery [data-landmark="Neon Harbor"]::before{background:linear-gradient(100deg,#58efff,#fe59bf);clip-path:polygon(5% 100%,5% 51%,18% 51%,18% 26%,30% 26%,30% 59%,39% 59%,39% 15%,45% 15%,47% 0,49% 15%,55% 15%,55% 45%,65% 45%,65% 29%,80% 29%,80% 62%,94% 62%,94% 100%)}
+#scenery [data-landmark="Coral Cove"]::before{background:linear-gradient(#ff6551 24%,#fff6cd 24% 48%,#ff6551 48% 72%,#fff6cd 72%);clip-path:polygon(24% 100%,39% 80%,43% 34%,37% 34%,50% 0,63% 34%,57% 34%,61% 80%,76% 100%)}
+#scenery [data-landmark="Cupcake Hills"]::before{content:"🧁";font-size:18px;background:#ffcee2}
+#scenery [data-landmark="Daisy Meadow"]::before{content:"🌼";font-size:18px;background:#84c461}
 #scenery [data-landmark="Royal Castle"]::before{clip-path:polygon(12% 100%,12% 40%,9% 40%,21% 0,33% 40%,30% 40%,30% 65%,43% 65%,43% 50%,57% 50%,57% 65%,70% 65%,70% 40%,67% 40%,79% 0,91% 40%,88% 40%,88% 100%)}
 #scenery [data-landmark="Sun Pyramids"]::before{clip-path:polygon(5% 100%,36% 0,56% 66%,72% 24%,97% 100%)}
 #scenery [data-landmark="Crystal Cave"]::before{clip-path:polygon(35% 100%,17% 40%,30% 30%,42% 60%,41% 30%,50% 0,59% 30%,58% 60%,70% 30%,83% 40%,65% 100%)}
 #preview{margin:10px auto 0;padding:5px 14px;font-size:12px}
 #choices.preview{background:none;align-content:end}
 #choices.preview>:not(#preview):not(#scenery){display:none}
-@media(max-width:540px){#scenery{display:grid;grid-template-columns:1fr 1fr}}
+@media(max-width:600px){#scenery{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}#scenery button{padding:5px 2px;font-size:11px}#scenery button::before{min-width:0;height:19px}}
+@media(max-height:640px){#choices.preview #scenery{flex-wrap:nowrap;display:flex;overflow-x:auto;justify-content:flex-start}}
 @media(max-width:740px){header h1{display:none}nav{gap:4px}nav button{padding:9px 6px}}
 #choices #music{margin:8px auto 0;color:#6be5fc;padding:6px 12px}
 nav #music{max-width:25vw;padding:9px 4px;color:#6be5fc}
@@ -122,7 +129,12 @@ nav #music{max-width:25vw;padding:9px 4px;color:#6be5fc}
 #skinActions{position:sticky;bottom:0;display:flex;justify-content:center;gap:12px;padding:10px;background:#080e21ec;width:fit-content;margin:auto;border-radius:20px}
 #playSkin{background:#ffac88;color:#10182e}
 #shopTools{display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:center;margin:12px 0 6px}
-#collection{background:#10182e;color:#ffe2a0;border:1px solid #997b59;padding:10px;border-radius:12px;font:inherit}
+#collection,#playerTitle{background:#10182e;color:#ffe2a0;border:1px solid #997b59;padding:10px;border-radius:12px;font:inherit}
+#titlePanel{margin:10px auto;max-width:650px;color:#ffe2a0}
+#titlePanel summary{cursor:pointer;margin:6px}
+#titleList{text-align:left;color:#cddaf1;font-size:14px;line-height:1.6}
+#titleList .earned,.playerTitle{color:#ffdc77}
+.playerTitle{display:block;font-size:12px}
 #balance,#wardrobe b,#shopMessage{color:#ffdb75}
 .coinBadge{display:inline-flex;align-items:center;gap:6px;color:#ffdb75;background:#342714;padding:4px 9px;border:1px solid #a88036;border-radius:20px;font-size:13px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .coinBadge::before{width:2.15em;height:2.15em}
@@ -190,6 +202,10 @@ body.replaying :is(header,#hud,#hint,footer,#raceNotice){display:none}
 <label>P2 name <input maxlength="16" placeholder="Frost" autocomplete="off" spellcheck="false"></label>
 </div>
 <div id="skinPlayers" role="group" aria-label="Choose player"><button></button> <button></button></div>
+<div id="titlePanel">
+  <label>Title <select id="playerTitle"></select></label>
+  <details><summary id="titleCount"></summary><div id="titleList"></div></details>
+</div>
 <div id="shopTools"><strong class="coinBadge" id="balance"></strong>
 <label>Collection <select id="collection"><option value="">Original</option><optgroup label="100 Kitsune Tokens per skin"></optgroup></select></label>
 <button id="variantToggle" aria-pressed="false">Animal variants</button><button id="shopToggle" aria-pressed="false">Skin shop</button></div>
@@ -252,6 +268,7 @@ body.replaying :is(header,#hud,#hint,footer,#raceNotice){display:none}
     </section>
     <div><select id="ownerSkin" aria-label="Owner-only skin"><option value="">Original skin</option></select><button data-action="skin">Equip</button></div>
     <p id="ownerAbility"></p>
+    <div><label for="ownerTitle">My title</label><select id="ownerTitle"><option value="">No title</option></select></div>
     <form id="ownerCommand">
       <div><input aria-label="Admin command" placeholder="/moretime 60" autocomplete="off" spellcheck="false" required><button>Run</button></div>
       <p>/moretime 60 · /morekitsunetokens 100</p>

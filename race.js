@@ -29,12 +29,12 @@ const race = {
     return value.replace(/[\p{Cc}\u202a-\u202e\u2066-\u2069]/gu,'').trim().replace(/\s+/g,' ').slice(0,16).replace(/[\uD800-\uDBFF]$/,'').trim()
   },
   ownerSkins:{
+    'Starfire Kitsune':'2× speed and reach · 3× fruit points · Immune to AI damage · Carry up to 75 extra points',
     'Sovereign Kitsune':'+10 points per scoring fruit',
     'Comet Kitsune':'+25% running speed',
     'Nebula Kitsune':'Collect fruit from 50% farther away'
   },
   abilities:{
-    'Starfire Kitsune':'2× speed and reach · 3× fruit points · Immune to AI damage · Carry up to 75 extra points',
     Fox:'+3 points per fruit',
     Kitsune:'Collect fruit from 35% farther away',
     'Azure Kitsune':'+30% speed for 2 seconds after each fruit',
@@ -62,7 +62,6 @@ const race = {
     'Mutated Kitsune':'Every 3rd fruit boosts speed and reach by 30% for 2s'
   },
   prices:{
-    'Starfire Kitsune':15000,
     'Mint Fox':15,'Storm Wolf':35,'Solar Kitsune':65,'Royal Kitsune':100,'Mutated Kitsune':500,
     'alt:Fox':1,'alt:Rabbit':2,'alt:Panda':3,'alt:Wolf':5,'alt:Mare':6,'alt:Tiger':8,
     'alt:Kitsune':10,'alt:Panther':12,'alt:Mint Fox':15,'alt:Cheetah':18,'alt:Glitch':20,
@@ -266,6 +265,33 @@ const race = {
   winner(players){
     return [...players].find(p=>p.health>0&&this.rounds(p)===10)?.id??null
   }
+}
+race.titles={
+  'Admin Slayer':'Win against an authenticated admin in LAN or beat admin P1 in Two Players',
+  'First Victory':'Win a regular round',
+  'Rival Slayer':'Win a Two Players round',
+  'LAN Champion':'Win a multiplayer race',
+  'Thief Tamer':'Win Hacker or Impossible',
+  'Minute Master':'Win Nearly Impossible',
+  'Sixfold Legend':'Clear all six difficulties in one run',
+  'Speed Demon':'Win Fruit Rush',
+  'Crown Keeper':'Win Crown Hunt',
+  'Rainbow Runner':'Win Rainbow Relay'
+}
+race.winTitles=function(mode,level,complete,beatAdmin){
+  const bonusTitle={Rush:'Speed Demon',Hunt:'Crown Keeper',Rainbow:'Rainbow Runner'}
+  if(Object.hasOwn(bonusTitle,level))return [bonusTitle[level]]
+  const titles=['First Victory']
+  if(mode==='duo')titles.push('Rival Slayer')
+  if(mode==='multi')titles.push('LAN Champion')
+  if(this.aiSpeed[level])titles.push('Thief Tamer')
+  if(level==='Nearly Impossible')titles.push('Minute Master')
+  if(complete)titles.push('Sixfold Legend')
+  if(beatAdmin&&['duo','multi'].includes(mode))titles.push('Admin Slayer')
+  return titles
+}
+race.beatAdmin=function(winner,players){
+  return !!winner?.racing&&[...players].some(p=>p!==winner&&p.racing&&p.admin)
 }
 race.bonusLevels={
   Rush:{name:'Fruit Rush',seconds:30,goal:24,reward:20,rule:'Grab any 24 fruits at double speed'},

@@ -10,7 +10,7 @@
   </details>`
   showCoins(0)
   const board=hud.querySelector('details'),body=hud.querySelector('tbody')
-  let previousPhase,defeated=false,clearedDifficulty
+  let previousPhase,defeated=false,clearedDifficulty,unlock=''
   const run=runs[0]
   let resetRun=false
   $('nav').innerHTML='<span id="count"></span><button id="start">Host controls</button><button id="exit">Leave</button>'
@@ -118,14 +118,18 @@
     }
     if(s.phase==='finished'){
       if(previousPhase!=='finished'){
-        if(s.winner===s.id)finishRound(run,s.difficulty)
+        unlock=''
+        if(s.winner===s.id){
+          finishRound(run,s.difficulty)
+          unlock=awardTitles(0,s.difficulty,!nextRound(run),s.beatAdmin)
+        }
         if(!nextRound(run)||s.winner===null){
           resetRun=true
           run.forget()
         }
       }
       const title=s.winner===s.id?(nextRound(run)?s.difficulty+' ✓ Done':'You win! All six difficulties cleared!'):result+' Good luck next time!'
-      raceNotice(title+'\n'+roundCount(me)+(s.autoNext?' · Tydzy → '+s.autoNext:''))
+      raceNotice(title+'\n'+roundCount(me)+(s.autoNext?' · Tydzy → '+s.autoNext:'')+(unlock?'\n'+unlock:''))
     }else if(defeated){
       raceNotice('Good luck next time!\n'+roundCount(me)+' · Spectating until the next race')
     }else if(previousPhase!==s.phase)raceNotice('')
@@ -140,7 +144,7 @@
       previousPhase=s.phase
     }
     const ranking=race.standings(s.players)
-    const rows=run.done.size+JSON.stringify(ranking.map(p=>[p.id,p.name,p.level,p.score,p.id===s.id,bots.length,p.health]))
+    const rows=run.done.size+JSON.stringify(ranking.map(p=>[p.id,p.name,p.title,p.level,p.score,p.id===s.id,bots.length,p.health]))
     if(hud.dataset.rows!==rows){
       hud.querySelector('.rounds').textContent=roundCount(me)+(run.done.size?' · '+[...run.done].map(name=>name+' ✓ Done').join(' · '):'')
       const rank=ranking.find(p=>p.id===s.id).rank
@@ -155,6 +159,12 @@
         if(p.id===s.id){
           row.className='mine'
           label.append(' (you)')
+        }
+        if(p.title){
+          const title=document.createElement('small')
+          title.className='playerTitle'
+          title.textContent=p.title
+          label.append(title)
         }
         row.insertCell().textContent=p.level
         row.insertCell().textContent=p.score+' / '+(50*p.level)
@@ -212,7 +222,7 @@
     if(leaving)return
     try{
       const progress=key?{}:{health:run.health,completed:[...run.done]}
-      const response=await post({key,join:!key,giftAck,...progress,...outfits[0],dx:held('D','Right')-held('A','Left'),dz:held('S','Down')-held('W','Up')})
+      const response=await post({key,join:!key,giftAck,...progress,...outfits[0],title:titleBooks[0].selected,dx:held('D','Right')-held('A','Left'),dz:held('S','Down')-held('W','Up')})
       const s=await response.json()
       if(s.removed){
         leaving=true

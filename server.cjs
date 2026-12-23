@@ -55,6 +55,8 @@ function reset(keepProgress=false){
       p.completed.clear()
     }
     place(p)
+    p.racing=false
+    p.beatAdmin=false
   }
   difficulty='Easy'
   phase='waiting'
@@ -77,6 +79,7 @@ function tick(){
     if(next&&room.size>=2)countdown(next)
   }
   if(phase==='countdown'&&now>=deadline){
+    for(const p of room.values())p.racing=true
     endsAt=deadline+race.durations[difficulty]
     phase='playing'
   }
@@ -114,6 +117,7 @@ function tick(){
       p.nextGate=autoNext||Object.keys(race.durations).find(level=>!p.completed.has(level))
       finalTime=endsAt-now
       winner=p.id
+      p.beatAdmin=race.beatAdmin(p,room.values())
       phase='finished'
       deadline=now+6000
       return
@@ -144,6 +148,12 @@ const server=http.createServer((req,res)=>{
   const path=req.url==='/'?'/index.html':req.url
   if(files.has(path)){
     res.setHeader('Content-Type',path.endsWith('.js')?'text/javascript':'text/html; charset=utf-8')
+    if(path==='/index.html'){
+      const skin=authorized.savedSkin(req)
+      if(Object.hasOwn(race.ownerSkins,skin)){
+        return res.end(files.get(path).replace('window.kitsuneRoom=true','window.kitsuneRoom=true;window.savedOwnerSkin='+JSON.stringify(skin)))
+      }
+    }
     return res.end(files.get(path))
   }
   function send(data){
@@ -166,8 +176,19 @@ const server=http.createServer((req,res)=>{
         return send({error:'Use the host computer and your private Admin.cmd code.'})
       }
       const {command,value}=msg||{}
-      if(command==='unlock')return send({ok:true})
       const owner=room.get(key)
+      if(owner)owner.admin=true
+      if(command==='unlock')return send({ok:true})
+      if(command==='skin'){
+        if(value!==''&&(typeof value!=='string'||!Object.hasOwn(race.ownerSkins,value)))return send({error:'Unknown owner skin.'})
+        if(key&&!owner)return send({error:'Join the room first.'})
+        try{authorized.rememberSkin(res,value)}catch{return send({error:'Could not save the admin skin.'})}
+        if(owner){
+          owner.skin=value||owner.original.skin
+          owner.alternate=!value&&owner.original.alternate
+        }
+        return send({ok:true})
+      }
       if(!owner)return send({error:'Join the room first.'})
       if(command==='pauseAI'){
         if(typeof value!=='boolean'||phase==='finished')return send({error:'Choose AI behavior before or during a race.'})
@@ -187,10 +208,6 @@ const server=http.createServer((req,res)=>{
           if(recipient.gifts.some(g=>g.amount===amount))return send({error:'That skin is already on the way.'})
         }else return send({error:'Unknown gift.'})
         recipient.gifts.push({id:randomUUID(),kind,amount})
-      }else if(command==='skin'){
-        if(value!==''&&(typeof value!=='string'||!Object.hasOwn(race.ownerSkins,value)))return send({error:'Unknown owner skin.'})
-        owner.skin=value||owner.original.skin
-        owner.alternate=!value&&owner.original.alternate
       }else if(command==='start'){
         if(phase!=='waiting'||room.size<2)return send({error:'Wait for two players in the lobby.'})
         countdown(race.difficulty(msg.difficulty))
@@ -223,6 +240,11 @@ const server=http.createServer((req,res)=>{
       while(used.has(id))id++
       const p={id,name:race.nickname(msg.name)||race.defaultNames[id],alternate:msg.alternate===true,skin:skins.has(msg.skin)?msg.skin:'Fox'}
       p.original={skin:p.skin,alternate:p.alternate}
+      if(Object.hasOwn(race.ownerSkins,msg.ownerSkin)&&msg.ownerSkin===authorized.savedSkin(req)){
+        p.skin=msg.ownerSkin
+        p.alternate=false
+        p.admin=true
+      }
       p.seat=randomUUID()
       p.gifts=[]
       p.coinsEarned=0
@@ -234,14 +256,15 @@ const server=http.createServer((req,res)=>{
     }
     const p=room.get(key)
     if(!p)return send({error:'Disconnected'})
+    p.title=typeof msg.title==='string'&&Object.hasOwn(race.titles,msg.title)?msg.title:''
     if(msg.leave){room.delete(key);return send({})}
     if(p.gifts.length&&msg.giftAck===p.gifts[0].id)p.gifts.shift()
     p.seen=Date.now()
     p.dx=Math.sign(Number(msg.dx)||0)
     p.dz=Math.sign(Number(msg.dz)||0)
-    const players=[...room.values()].map(({id,seat,name,x,z,level,score,angle,moving,skin,alternate,health})=>({id,seat,name,x,z,level,score,angle,moving,skin,alternate,health}))
+    const players=[...room.values()].map(({id,seat,name,title,x,z,level,score,angle,moving,skin,alternate,health})=>({id,seat,name,title,x,z,level,score,angle,moving,skin,alternate,health}))
     const remaining=phase==='playing'?Math.max(0,endsAt-Date.now()):phase==='finished'?finalTime:race.durations[difficulty]
-    send({key,id:p.id,gift:p.gifts[0],coinsEarned:p.coinsEarned,vaults:p.vaults,highlight:p.highlight,bots,aiPaused,phase,winner,difficulty,rareBoost,autoNext,remaining,seconds:Math.ceil((deadline-Date.now())/1000),players,fruit})
+    send({key,id:p.id,beatAdmin:p.beatAdmin,gift:p.gifts[0],coinsEarned:p.coinsEarned,vaults:p.vaults,highlight:p.highlight,bots,aiPaused,phase,winner,difficulty,rareBoost,autoNext,remaining,seconds:Math.ceil((deadline-Date.now())/1000),players,fruit})
   })
 })
 server.on('listening',()=>{
