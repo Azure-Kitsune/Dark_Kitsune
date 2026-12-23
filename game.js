@@ -93,10 +93,59 @@ function grain(kind){
     }
     if(kind==='stone'){
       for(let y=0;y<h;y+=48)for(let x=y%96?-48:0;x<w;x+=96){
-        ctx.strokeStyle='#00000040'
-        ctx.strokeRect(x,y,96,48)
-        ctx.fillStyle='rgba(255,255,255,'+Math.random()*.25+')'
-        ctx.fillRect(x+1,y+1,94,46)
+        ctx.fillStyle='#262334'
+        ctx.fillRect(x,y,96,48)
+        const tile=ctx.createLinearGradient(x,y,x+5,y+48)
+        const shade=Math.floor(rand(166,216))
+        tile.addColorStop(0,'#ffffff')
+        tile.addColorStop(.07,'rgb('+shade+','+shade+','+shade+')')
+        tile.addColorStop(.92,'rgb('+shade+','+shade+','+shade+')')
+        tile.addColorStop(1,'#73737a')
+        ctx.fillStyle=tile
+        ctx.beginPath()
+        ctx.roundRect(x+1,y+1,94,46,rand(2,6))
+        ctx.fill()
+      }
+    }
+    if(kind==='grass'){
+      // Alternate mowing direction and break up the stripes with tufts.
+      ctx.fillStyle='#ffffff17'
+      for(let x=0;x<w;x+=256)ctx.fillRect(x,0,128,h)
+      for(let i=0;i<6300;i++){
+        const x=rand(0,w),y=rand(0,h)
+        ctx.fillStyle=i%2?'#fffad445':'#153b2935'
+        ctx.beginPath()
+        for(let j=-1;j<=1;j++){
+          ctx.moveTo(x-1,y)
+          ctx.lineTo(x+j*4,y-rand(4,12))
+          ctx.lineTo(x+1,y)
+        }
+        ctx.fill()
+      }
+    }
+    if(kind==='sand'){
+      for(let y=-40;y<h+40;y+=rand(9,17)){
+        ctx.strokeStyle='#fff5d725'
+        ctx.lineWidth=rand(1,4)
+        ctx.beginPath()
+        for(let x=0;x<=w;x+=6)ctx.lineTo(x,y+16*Math.sin(x*.012+y*.009)+6*Math.sin(x*.028))
+        ctx.stroke()
+      }
+      ctx.lineWidth=1
+    }
+    if(kind==='water'){
+      for(let i=0;i<58;i++){
+        let x=rand(0,w),y=rand(0,h)
+        const a=rand(0,2*Math.PI)
+        ctx.beginPath()
+        ctx.moveTo(x,y)
+        for(let n=0;n<10;n++){
+          x+=Math.cos(a)*22+rand(-10,10)
+          y+=Math.sin(a)*22+rand(-10,10)
+          ctx.lineTo(x,y)
+        }
+        ctx.strokeStyle='#edffff6a'
+        ctx.stroke()
       }
     }
     for(let i=0;i<45000;i++){
@@ -113,16 +162,112 @@ function grain(kind){
     edge.addColorStop(1,'#00000077')
     ctx.fillStyle=edge
     ctx.fillRect(0,0,w,h)
+    for(let i=0;i<30;i++){
+      ctx.strokeStyle='rgba(10,18,27,'+(.046*(1-i/30))+')'
+      ctx.strokeRect(i,i,w-2*i,h-2*i)
+    }
   })
 }
 const terrain={}
 const water=mesh(scene,plane,'182749',0,-1.25,0,84,52,1)
 water.rotation.x=-Math.PI/2
-water.material.map=grain('water')
-water.material.map.wrapS=T.RepeatWrapping
-water.receiveShadow=true
+// Tileable height field. Two moving samples give crossing waves without
+// computing noise for every pixel on every frame.
+function rippleMap(){
+  const size=256,heights=new Float32Array(size*size)
+  for(let cells=4;cells<=128;cells*=2){
+    const grid=Float32Array.from({length:cells*cells},()=>Math.random()-.5)
+    const at=(x,y)=>grid[(y%cells)*cells+x%cells]
+    for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+      const u=x*cells/size,v=y*cells/size,i=Math.floor(u),j=Math.floor(v)
+      const a=T.MathUtils.smoothstep(u-i,0,1),b=T.MathUtils.smoothstep(v-j,0,1)
+      const top=at(i,j)*(1-a)+at(i+1,j)*a
+      const bottom=at(i,j+1)*(1-a)+at(i+1,j+1)*a
+      heights[y*size+x]+=(top*(1-b)+bottom*b)*Math.pow(4/cells,.85)
+    }
+  }
+  const pixels=new Uint8ClampedArray(size*size*4)
+  const h=(x,y)=>heights[((y+size)%size)*size+(x+size)%size]
+  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+    const k=4*(y*size+x)
+    pixels[k]=128+900*(h(x+1,y)-h(x-1,y))
+    pixels[k+1]=128+900*(h(x,y+1)-h(x,y-1))
+    pixels[k+2]=128+145*h(x,y)
+    pixels[k+3]=255
+  }
+  const map=new T.DataTexture(new Uint8Array(pixels.buffer),size,size)
+  map.wrapS=map.wrapT=T.RepeatWrapping
+  map.minFilter=T.LinearMipmapLinearFilter
+  map.magFilter=T.LinearFilter
+  map.generateMipmaps=map.needsUpdate=true
+  return map
+}
+// Bake the footprints once per scenery change. Canvas Y follows world Z.
+const shoreMap=texture(1024,640,()=>{})
+function paintShoreline(active){
+  const canvas=shoreMap.image,ctx=canvas.getContext('2d')
+  ctx.clearRect(0,0,canvas.width,canvas.height)
+  ctx.setTransform(canvas.width/84,0,0,canvas.height/52,canvas.width/2,canvas.height/2)
+  const bounds=new T.Box3(),center=new T.Vector3(),size=new T.Vector3()
+  active.updateMatrixWorld(true)
+  for(const part of active.children){
+    if(part.isPoints)continue
+    bounds.setFromObject(part)
+    if(bounds.min.y>.2||bounds.isEmpty())continue
+    bounds.getCenter(center)
+    bounds.getSize(size)
+    ctx.save()
+    ctx.translate(center.x,center.z)
+    ctx.scale(size.x*.65+.45,size.z*.65+.45)
+    const shade=ctx.createRadialGradient(0,0,.18,0,0,1.22)
+    shade.addColorStop(0,'rgba(0,0,0,.86)')
+    shade.addColorStop(.58,'rgba(0,0,0,.48)')
+    shade.addColorStop(1,'rgba(0,0,0,0)')
+    ctx.fillStyle=shade
+    ctx.fillRect(-1.25,-1.25,2.5,2.5)
+    ctx.restore()
+  }
+  ctx.resetTransform()
+  shoreMap.needsUpdate=true
+}
+water.material=new T.ShaderMaterial({
+  uniforms:{shore:{value:shoreMap},waves:{value:rippleMap()},clock:{value:0},deep:{value:mats['182749'].color},glint:{value:new T.Color()}},
+  vertexShader:`
+    varying vec3 world;
+    void main(){
+      world=(modelMatrix*vec4(position,1.)).xyz;
+      gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
+    }`,
+  fragmentShader:`
+    varying vec3 world;
+    uniform sampler2D waves,shore;
+    uniform float clock;
+    uniform vec3 deep,glint;
+    void main(){
+      vec2 p=world.xz;
+      vec3 a=texture2D(waves,p*vec2(.041,.102)+clock*vec2(.009,.016)).rgb;
+      vec3 b=texture2D(waves,p.yx*vec2(.15,.063)+clock*vec2(.02,-.011)+.13*a.xy).rgb;
+      vec2 slope=a.xy+b.yx-1.;
+      vec3 n=normalize(vec3(slope.x*.29,1.,slope.y*.49));
+      vec3 viewDir=normalize(cameraPosition-world);
+      vec3 halfDir=normalize(viewDir+normalize(vec3(-.32,1.,-.83)));
+      float sun=max(dot(n,halfDir),0.);
+      float dist=length(max(abs(p)-vec2(15.,8.5),0.));
+      float shallows=exp(-.34*dist);
+      float foam=1.-smoothstep(.04,.26,abs(dist-.96-.65*a.z-.27*b.z));
+      vec3 color=deep*(.49+a.z*.52+b.z*.3)+glint*shallows*.22;
+      color+=glint*(.1*pow(sun,18.)+.51*pow(sun,380.));
+      color+=glint*foam*smoothstep(.36,.72,b.z)*.58;
+      float shelter=texture2D(shore,vec2(.5)+(p+slope*.36)/vec2(84.,-52.)).a;
+      color*=1.-shelter*.82;
+      color*=.65+.35*smoothstep(.3,1.55,dist);
+      gl_FragColor=vec4(color,1.);
+      #include <colorspace_fragment>
+    }`
+})
 mesh(scene,box,'#212245',0,-1,0,30,1.8,17)
 const ground=mesh(scene,box,'#255255',0,-.24,0,30,.48,17)
+ground.material=mats['#255255']=new T.MeshPhongMaterial({color:0x255255})
 ground.receiveShadow=true
 for(const r of [1.75,1.9]) flat(scene,ring,'#356769',0,.021,0,r)
 const trunk=new T.CylinderGeometry(.13,.24,1,9)
@@ -141,13 +286,13 @@ function scatter(parent,geometry,material,count,place){
   parent.add(batch)
 }
 const rock=new T.MeshLambertMaterial({color:0x655e70,flatShading:true})
-scatter(scene,ball,rock,210,(point,i)=>{
+scatter(scene,crown,rock,350,(point,i)=>{
   const sign=i%2?1:-1
   const edge=rand(0,47)
   const offset=rand(.08,.66)
   point.position.set(edge<30?edge-15:sign*(15+offset),rand(-.98,-.58),edge<30?sign*(8.5+offset):edge-38.5)
-  point.rotation.y=rand(0,6)
-  point.scale.set(rand(.8,2),rand(1.12,1.86),rand(.82,1.68))
+  point.rotation.set(rand(-.3,.3),rand(0,6),rand(-.3,.3))
+  point.scale.set(rand(.65,1.95),rand(.75,1.54),rand(.66,1.61))
 })
 const haloMaterial=new T.SpriteMaterial({color:0xffffff,blending:T.AdditiveBlending,depthWrite:false})
 haloMaterial.map=texture(64,64,ctx=>{
@@ -213,6 +358,11 @@ function tower(x,z,h){
   mesh(g,box,'#8582a4',0,(h-2)/2,0,2,h+2,2)
   mesh(g,box,'#c5bcd2',0,h,0,2.4,.42,2.4)
   mesh(g,cone,'#5840a0',0,h+1.2,0,3.6,2.4,3.6)
+  for(let i=0;i<4;i++){
+    const width=3.83-i*.79
+    mesh(g,cone,'#7754ad',0,h+1.24+i*.24,0,width,2.48-i*.48,width)
+  }
+  for(let y=.4;y<h-.6;y+=.84)mesh(g,box,'#65618c',0,y,0,2.04,.09,2.04)
   mesh(g,box,'ffd685',0,h+2.6,0,.08,1.2,.08)
   mesh(g,box,'#fb3868',.56,h+3,0,1.1,.55,.09)
   for(const dx of [-.45,.45]) mesh(g,box,'ffdf86',dx,h-.9,1.01,.25,.7,.08)
@@ -225,6 +375,10 @@ for(const sign of [-1,1]){
   for(const [x,z,size] of [[6,-12,7],[13,-11,5],[17,-2,4],[17,6,4]]){
     const g=group(desert,sign*x,0,z)
     mesh(g,pyramid,'#d78741',0,size*.28,0,size,size*.75,size).rotation.y=Math.PI/4
+    for(let i=0;i<10;i++){
+      const width=size*(1-i*.086)
+      mesh(g,box,i%2?'#d99251':'#e9a960',0,size*(-.065+.0645*i),0,width,size*.0648,width)
+    }
     mesh(g,pyramid,'ffdf73',0,size*.59,0,size*.21,size*.16,size*.21).rotation.y=Math.PI/4
   }
   for(const z of [-8,-4,1,5,8]){
@@ -240,12 +394,19 @@ for(const x of [-15,-10,-5,0,5,10,15]){
     for(const j of [-1,0,1]){
       mesh(g,gem,j===0?'#62faff':j<0?'#ae75ff':'#488dff',j,1.3,0,1.6,j?3.5:5,1.6).rotation.z=-j*.45
     }
+    const gleam=new T.Sprite(haloMaterial)
+    gleam.position.set(0,1.86,.64)
+    gleam.scale.setScalar(3.6)
+    g.add(gleam)
   }
 }
 const harbor=group(scene,0,0,0),cove=group(scene,0,0,0)
 const cupcakes=group(scene,0,0,0),meadow=group(scene,0,0,0)
 Object.assign(landmarks,{'Neon Harbor':harbor,'Coral Cove':cove,'Cupcake Hills':cupcakes,'Daisy Meadow':meadow})
 const rushArena=landmarks['Kitsune Rush']=group(scene,0,0,0)
+const alpine=landmarks['Alpine Lake']=group(scene,0,0,0)
+const mills=landmarks['Windmill Fields']=group(scene,0,0,0)
+const pond=landmarks['Lotus Springs']=group(scene,0,0,0)
 const sceneryGroups=[grove,...Object.values(landmarks)]
 const cylinder=new T.CylinderGeometry(.5,.5,1,16)
 const signalLights=[]
@@ -389,8 +550,148 @@ for(const s of [-1,1]){
     mesh(rushArena,cone,['#ff645c','#ffbd2d','#29c8c9'][i%3],x+s*.68,1.49,-9.8,1.03,1.46,.14).rotation.z=-s*Math.PI/2
   }
 }
+// Snow height follows the mountain's ridges, with exposed rock on steep faces.
+function snowyPeak(x,z,height){
+  const peak=group(alpine,x,-1.37,z)
+  const geo=new T.ConeGeometry(1,1,19,10,true).toNonIndexed()
+  const pos=geo.attributes.position,colors=[]
+  for(let i=0;i<pos.count;i++){
+    const u=pos.getX(i),v=pos.getY(i)+.5,w=pos.getZ(i)
+    const angle=Math.atan2(w,u)
+    const ridge=.13*Math.sin(angle*7)+.1*Math.cos(angle*11+v*2)
+    const snow=v+ridge*.62>.61
+    const color=new T.Color(snow?'#f6fdff':v<.26?'#467364':'#758294')
+    colors.push(...color.multiplyScalar(1+ridge).toArray())
+    pos.setXYZ(i,u*(1+ridge)+.17*v,v,w*(1+ridge))
+  }
+  geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+  geo.computeVertexNormals()
+  const mountainMesh=new T.Mesh(geo,peakMaterial)
+  mountainMesh.scale.set(height*.86,height,height*.68)
+  peak.add(mountainMesh)
+}
+const peakMaterial=new T.MeshLambertMaterial({vertexColors:true,flatShading:true})
+for(const [x,h] of [[-17,5],[-12,6],[-6,4],[-1,7],[5,5],[12,6.6],[18,4]])snowyPeak(x,-14.8,h)
+const pineLayer=new T.ConeGeometry(.5,1,10)
+for(let i=0;i<37;i++){
+  const x=i<19?(i-9)*1.65:(i%2?-1:1)*rand(16.1,17.6)
+  const z=i<19?rand(-11.4,-10):Math.floor((i-19)/2)*2-8
+  const pine=group(alpine,x,0,z)
+  pine.scale.setScalar(rand(.66,1.17))
+  mesh(pine,ball,'#647889',0,-.67,0,2.8,2.4,2.4)
+  mesh(pine,trunk,'#664234',0,.61,0,.81,1.3,.81)
+  for(let k=0;k<3;k++){
+    const width=2.15-k*.45
+    mesh(pine,pineLayer,['#154a44','#246454','#37836a'][k],0,1.27+k*.6,0,width,1.82,width)
+    mesh(pine,pineLayer,'#edfbff',0,1.56+k*.6,0,width*.78,1.38,width*.78)
+  }
+}
+const rotors=[]
+const millBody=new T.CylinderGeometry(.87,1.28,3.45,20)
+for(const x of [-11,0,11]){
+  const mill=group(mills,x,0,-11)
+  mesh(mill,crown,'#79a94d',0,-.86,0,7.3,2.9,5.6)
+  mesh(mill,millBody,'#fff1cc',0,1.74,0,1)
+  mesh(mill,pineLayer,'#bd5137',0,4.02,0,2.4,1.42,2.4)
+  mesh(mill,box,'#733c27',0,.82,1.18,.61,1.38,.18)
+  for(const s of [-1,1])mesh(mill,box,'#285767',s*.51,2.24,.89,.28,.44,.14)
+  const hub=group(mill,0,3.24,1.29)
+  rotors.push(hub)
+  mesh(hub,ball,'#873d21',0,0,.19,.46)
+  for(let i=0;i<4;i++){
+    const arm=group(hub,0,0,0)
+    arm.rotation.z=i*Math.PI/2
+    mesh(arm,box,'#835137',0,1.36,0,.116,2.7,.12)
+    mesh(arm,box,'#fff4d1',.238,1.76,0,.4,1.89,.07)
+    for(let j=0;j<5;j++)mesh(arm,box,'#a16339',.22,.87+j*.445,.05,.47,.046,.074)
+  }
+}
+for(const s of [-1,1]){
+  for(const z of [-7,-2,3,7]){
+    const bed=group(mills,s*16.7,-.15,z)
+    mesh(bed,crown,'#80ad4c',0,-.49,0,3.31,2.1,6.1)
+    mesh(bed,box,'#fdf0c8',-s*1.4,.73,0,.12,.14,5)
+    for(const end of [-2,0,2])mesh(bed,box,'#ffeed1',-s*1.4,.47,end,.17,1.25,.17)
+    const petals=new T.MeshLambertMaterial({color:z<0?'#ff7f45':'#f8dd46'})
+    scatter(bed,crown,petals,95,(p,i)=>{
+      p.position.set((i%5-2)*.41,rand(.45,.8),Math.floor(i/5)*.25-2.25)
+      p.scale.set(.36,.49,.36)
+    })
+  }
+}
+// A curved timber footbridge across the far edge of the pond.
+for(let i=-12;i<=12;i++){
+  const x=i*.43,y=.35+1.18*(1-(i/12)**2)
+  mesh(pond,box,'#b96536',x,y,-10.6,.42,.18,2.23).rotation.z=-.038*i
+  for(const z of [-11.6,-9.6]){
+    if(i%3===0){
+      mesh(pond,box,'#92331f',x,y*.5,z,.19,y+2.5,.19)
+      mesh(pond,ball,'#ffcc64',x,y+1.3,z,.31)
+    }
+    mesh(pond,box,'#dc4933',x,y+1.03,z,.47,.14,.18).rotation.z=-.038*i
+  }
+}
+const lilyPad=new T.CylinderGeometry(.63,.61,.06,24,1,false,.19,5.83)
+const padVeins=texture(256,256,ctx=>{
+  const green=ctx.createRadialGradient(128,128,0,128,128,128)
+  green.addColorStop(0,'#fff7aa')
+  green.addColorStop(.42,'#acbcb8')
+  green.addColorStop(1,'#edf2d7')
+  ctx.fillStyle=green
+  ctx.fillRect(0,0,256,256)
+  ctx.translate(128,128)
+  ctx.strokeStyle='#fffeb59a'
+  ctx.lineWidth=2
+  for(let i=0;i<15;i++){
+    ctx.rotate(2*Math.PI/15)
+    ctx.beginPath()
+    ctx.moveTo(0,0)
+    ctx.quadraticCurveTo(6,68,0,121)
+    ctx.stroke()
+  }
+})
+const lotusFlowers=[]
+for(let i=0;i<44;i++){
+  const side=i%2?1:-1
+  const x=side*(i<14?6.2+Math.floor(i/2)*1.38:rand(16.6,19.2))
+  const z=i<14?rand(-13,-10):Math.floor((i-14)/2)*1.46-10
+  const plant=group(pond,x,-1.17,z)
+  lotusFlowers.push(plant)
+  plant.rotation.y=rand(0,6.28)
+  plant.scale.setScalar(rand(.84,1.28))
+  mesh(plant,lilyPad,i%2?'#4ba556':'#72b440',0,0,0,1.24).material.map=padVeins
+  if(i%3!==1)continue
+  for(let j=0;j<12;j++){
+    const petal=group(plant,0,.05,0)
+    petal.rotation.y=j*2.4
+    mesh(petal,crown,j<7?'#ff87b7':'#fff1f7',0,j<7?.16:.3,j<7?.29:.19,.33,.18,.83).rotation.x=j<7?-.4:-.92
+  }
+  mesh(plant,ball,'#ffe252',0,.44,0,.35)
+}
+const verge=group(scene,0,0,0)
+const reedMaterial=new T.MeshLambertMaterial({color:0x669542})
+scatter(verge,cone,1800,(p,i)=>{
+  const side=i%2?-1:1
+  const edge=rand(0,47)
+  p.position.set(edge<30?edge-15:side*rand(14.77,15.18),.05,edge<30?side*rand(8.28,8.65):edge-38.5)
+  p.scale.set(.09,rand(.2,.73),.09)
+  p.rotation.set(rand(-.42,.42),0,rand(-.55,.55))
+})
 const fireflies=driftingLights(meadow,0xfff596,96)
+const litter=new T.MeshLambertMaterial({side:T.DoubleSide})
+const scatteredLeaves=group(scene,0,0,0)
+scatter(scatteredLeaves,crown,litter,610,(p,i)=>{
+  const edge=rand(0,47),sign=i%2?-1:1,margin=2.35*Math.random()**3
+  p.position.set(edge<30?edge-15:sign*(14.86-margin),.018,edge<30?sign*(8.34-margin):edge-38.5)
+  p.rotation.y=rand(0,6.28)
+  p.scale.set(rand(.045,.13),.024,rand(.12,.27))
+})
 function animateScenery(t){
+  if(mills.visible)rotors.forEach((hub,i)=>hub.rotation.z=-t*.68+i*.58)
+  if(pond.visible)lotusFlowers.forEach((plant,i)=>{
+    plant.position.y=-1.16+.032*Math.sin(t*1.7+i*.77)
+    plant.rotation.x=.046*Math.sin(t*1.4+i)
+  })
   if(rushArena.visible){
     rushTails.forEach((tail,i)=>tail.rotation.z=(i-4)*.4+.055*Math.sin(2.5*t+i*.65))
     rushTrails.forEach((arrow,i)=>arrow.position.z=8.75-(i%10*1.75+t*3.5)%17.5)
@@ -403,6 +704,9 @@ function animateScenery(t){
 }
 // Only recolor scenery materials. Fruit and player colors stay consistent.
 const themes={
+  'Alpine Lake':['acd9f5','1e759a','e2f3ff','495d69','669ca0','6195a1','c6edff','c6edff','edfaff','659188','537877','caefff'],
+  'Windmill Fields':['bdeaff','54b7c9','89dfdf','a47c49','8fb744','b9d979','568e42','f9df8e','ffdb73','f58740','eed682','fff4cd'],
+  'Lotus Springs':['9de6f1','148682','6bd6cb','507558','61a466','9ad0a5','377f47','ffdb96','ffb3d6','f189ba','f8debe','fff0b5'],
   'Kitsune Rush':['82dbff','40bacc','c8fbff','354d81','53ae9e','5bc5af','439789','ffdf82','00dfff','ffe185','ff645c','ffefab'],
   'Neon Harbor':['78cdfc','438eca','80dfff','41669b','688ac2','48356b','211e40','36bfae','51edff','ff57c4','b595ff','82ddff'],
   'Coral Cove':['1d8299','259bac','54c8bd','ad7353','dfb679','ead697','ba9358','fcebc2','ff8164','189469','62bd62','ffdf89'],
@@ -419,17 +723,31 @@ const themes={
 for(const decor of sceneryGroups)decor.traverse(m=>{
   if(m.isMesh&&!m.isInstancedMesh)m.castShadow=m.receiveShadow=true
 })
+// Moving details would otherwise leave a fixed silhouette in the cached shadow map.
+for(const part of [...rotors,...lotusFlowers,...rushTails,...rushTrails])part.traverse(m=>m.castShadow=false)
 const surfaces=['182749','293d67','#212245','#255255','#30615c','#23494f','#356769','#ff83ac','#c74480','#e55a91','ffca75']
 function setScenery(name){
   const active=landmarks[name]||grove
   for(const decor of sceneryGroups) decor.visible=decor===active
+  paintShoreline(active)
   const palette=themes[name]
+  water.material.uniforms.glint.value.set('#'+palette[11]).lerp(new T.Color('#efffff'),.52)
+  if(['Moonlit Grove','Crystal Cave','Royal Castle','Ember Vale','Jade Forest'].includes(name))water.material.uniforms.glint.value.multiplyScalar(.23)
   renderer.setClearColor('#'+palette[0])
   surfaces.forEach((key,i)=>mats[key]?.color.set('#'+palette[i+1]))
-  const surface=name==='Frost Lake'?'water':[castle,harbor,cupcakes].includes(active)?'stone':[grove,meadow,rushArena].includes(active)?'grass':'sand'
+  const surface=name==='Frost Lake'||active===alpine?'water':[castle,harbor,cupcakes].includes(active)?'stone':[grove,meadow,rushArena,mills,pond].includes(active)?'grass':'sand'
+  verge.visible=surface==='grass'
+  reedMaterial.color.copy(ground.material.color).multiplyScalar(1.28)
+  scatteredLeaves.visible=active===grove||active===meadow||active===pond
+  litter.color.set('#'+palette[8])
   ground.material.map=terrain[surface]??=grain(surface)
+  ground.material.bumpMap=ground.material.map
+  ground.material.bumpScale=surface==='stone'?.035:surface==='water'?.008:.016
+  ground.material.specular.setScalar(surface==='water'?.48:surface==='stone'?.12:.035)
+  ground.material.shininess=surface==='water'?65:15
   moon.color.set(active===desert?0xffd394:active===cavern||name==='Frost Lake'?0xc1ddff:0xffebcd)
-  if(active===meadow||active===harbor)moon.color.set(0xfff9ea)
+  if(active===meadow||active===harbor||active===pond)moon.color.set(0xfff9ea)
+  if(active===alpine)moon.color.set(0xcfe8ff)
   moon.shadow.needsUpdate=true
   haloMaterial.color.set('#'+palette[11])
   rock.color.set(active===desert?'#a75b39':active===cavern?'#544580':name==='Frost Lake'?'#97b3c7':'#655e70')
@@ -437,7 +755,11 @@ function setScenery(name){
   if(active===cupcakes)rock.color.set('#ffceaa')
   if(active===meadow)rock.color.set('#89ba50')
   if(active===rushArena)rock.color.set('#ffb751')
+  if(active===alpine)rock.color.set('#b4c8ce')
+  if(active===mills)rock.color.set('#ab9060')
+  if(active===pond)rock.color.set('#6e896f')
   for(const button of $('#scenery').children)button.setAttribute('aria-pressed',button.textContent===name)
+  $('#arenaName').textContent=name
   try{sessionStorage.setItem('kitsune-background',name)}catch{}
 }
 for(const [name,palette] of Object.entries(themes)){
@@ -453,6 +775,13 @@ try{savedTheme=sessionStorage.getItem('kitsune-background')}catch{}
 if(savedTheme==='Lava Crater')savedTheme='Cupcake Hills'
 if(savedTheme==='Glowcap Woods')savedTheme='Daisy Meadow'
 setScenery(Object.hasOwn(themes,savedTheme)?savedTheme:'Daisy Meadow')
+function browseScene(direction){
+  const options=Object.keys(themes)
+  const index=options.indexOf($('#arenaName').textContent)
+  setScenery(options[(index+direction+options.length)%options.length])
+}
+$('#arenaPrev').onclick=()=>browseScene(-1)
+$('#arenaNext').onclick=()=>browseScene(1)
 $('#preview').onclick=()=>{
   const preview=$('#choices').classList.toggle('preview')
   $('#preview').textContent=preview?'Back to menu':'Preview arena'
@@ -2496,7 +2825,7 @@ function frame(now){
     for(let i=0;i<steps&&!won;i++)step(frameSeconds/steps,now/1000)
   }
   last=now
-  water.material.map.offset.x=now*.000003
+  water.material.uniforms.clock.value=now*.001
   animateScenery(now/1000)
   if(!playback&&!passage)renderer.render(scene,camera)
   requestAnimationFrame(frame)

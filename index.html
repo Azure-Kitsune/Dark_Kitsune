@@ -7,6 +7,10 @@
 *{box-sizing:border-box}
 body{margin:0;background:#080e21;color:white;font:600 14px 'Segoe UI',sans-serif;overflow:hidden;user-select:none}
 canvas{position:fixed;inset:0;z-index:-1}
+body:not(.picking):not(.replaying)::before{content:"";position:fixed;inset:0;pointer-events:none;background:linear-gradient(#081226a8,transparent 16%,transparent 80%,#061329d9)}
+header h1,#timer,#goal,#hint,footer{text-shadow:0 1px 4px #081226,0 0 9px #081226}
+footer{background:#09152ac9;padding:6px 0;border-radius:12px}
+footer small{color:#e8f4ff}
 header,footer,.row,nav{display:flex;align-items:center;justify-content:space-between;gap:12px}
 header,footer{position:absolute;left:4%;right:4%}
 header{top:3vh}
@@ -28,7 +32,7 @@ small,kbd{color:#abb9d7;letter-spacing:1px;font:600 11px 'Segoe UI',sans-serif}
 #goal b{display:block;font-size:22px}
 footer{bottom:3%;justify-content:center;gap:6px 1.8vw;flex-wrap:wrap;font-size:clamp(11px,1.3vw,14px)}
 i{display:inline-block;width:11px;height:11px;background:currentColor;border-radius:50%;box-shadow:0 0 12px currentColor;margin-right:8px}
-#hint{position:absolute;bottom:max(9%,64px);width:100%;text-align:center;color:#dae3ff;pointer-events:none}
+#hint{position:absolute;bottom:calc(3% + 62px);width:100%;text-align:center;color:#f1f6ff;pointer-events:none}
 dialog{text-align:center;padding:30px;max-width:90vw}
 dialog::backdrop{background:#040720aa}
 #resume{background:#ff916d;color:#151425}
@@ -80,9 +84,9 @@ footer b{display:inline-flex;align-items:center;gap:3px;color:#ffdb75}
 footer b::before,.coinBadge::before,#wardrobe .tokenPrice::before{content:"";display:inline-block;vertical-align:middle;flex:none;width:1.55em;height:1.55em;background:center/contain no-repeat url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2096%2096%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22gold%22%20x2%3D%220%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%23fff6b1%22%2F%3E%3Cstop%20offset%3D%22.55%22%20stop-color%3D%22%23ffa51e%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23ffdf67%22%2F%3E%3C%2FlinearGradient%3E%3Cg%20id%3D%22tail%22%3E%3Cpath%20d%3D%22M48%2053Q33%2030%2048%2010Q63%2030%2048%2053%22%20fill%3D%22%23ffac30%22%2F%3E%3Cpath%20d%3D%22M48%2010Q42%2017%2041%2027L48%2023%2055%2027Q54%2017%2048%2010%22%20fill%3D%22%23fff4c1%22%2F%3E%3C%2Fg%3E%3C%2Fdefs%3E%3Ccircle%20cx%3D%2248%22%20cy%3D%2248%22%20r%3D%2247%22%20fill%3D%22url(%23gold)%22%2F%3E%3Ccircle%20cx%3D%2248%22%20cy%3D%2248%22%20r%3D%2241%22%20fill%3D%22%23541833%22%20stroke%3D%22%23c2670e%22%20stroke-width%3D%223%22%2F%3E%3Cuse%20href%3D%22%23tail%22%20transform%3D%22rotate(-108%2048%2053)%22%2F%3E%3Cuse%20href%3D%22%23tail%22%20transform%3D%22rotate(-81%2048%2053)%22%2F%3E%3Cuse%20href%3D%22%23tail%22%20transform%3D%22rotate(-54%2048%2053)%22%2F%3E%3Cuse%20href%3D%22%23tail%22%20transform%3D%22rotate(-27%2048%2053)%22%2F%3E%3Cuse%20href%3D%22%23tail%22%20transform%3D%22rotate(0%2048%2053)%22%2F%3E%3Cuse%20href%3D%22%23tail%22%20transform%3D%22rotate(27%2048%2053)%22%2F%3E%3Cuse%20href%3D%22%23tail%22%20transform%3D%22rotate(54%2048%2053)%22%2F%3E%3Cuse%20href%3D%22%23tail%22%20transform%3D%22rotate(81%2048%2053)%22%2F%3E%3Cuse%20href%3D%22%23tail%22%20transform%3D%22rotate(108%2048%2053)%22%2F%3E%3Cpath%20d%3D%22M20%2033L39%2046Q48%2043%2057%2046L76%2033%2070%2059%2076%2065%2048%2084%2020%2065%2026%2059Z%22%20fill%3D%22%23fff9e7%22%20stroke%3D%22%23601831%22%20stroke-width%3D%224%22%20stroke-linejoin%3D%22round%22%2F%3E%3Cpath%20fill%3D%22%23e02847%22%20d%3D%22M25%2040L36%2049%2029%2054ZM71%2040L60%2049%2067%2054ZM48%2045L53%2053%2048%2060%2043%2053Z%22%2F%3E%3Cpath%20fill%3D%22%2335152c%22%20d%3D%22M29%2057L43%2062Q34%2069%2029%2057M67%2057L53%2062Q62%2069%2067%2057M42%2070H54L48%2077Z%22%2F%3E%3C%2Fsvg%3E")}
 #wardrobe .tokenPrice::before{margin-right:3px}
 footer small{display:block;letter-spacing:0;margin-top:2px}
-@media(max-width:960px){footer{grid-template-columns:repeat(4,1fr);bottom:1%}#hint{bottom:88px}}
+@media(max-width:960px){footer{grid-template-columns:repeat(4,1fr);bottom:1%}#hint{bottom:calc(1% + 103px)}}
 @media(max-width:460px){footer{left:1%;right:1%;font-size:10px}footer small{font-size:9px}}
-@media(max-width:820px){footer{bottom:1%;gap:5px 2vw}footer span{min-width:21%}#hint{bottom:84px}footer i{width:7px;height:7px;margin-right:3px}}
+@media(max-width:820px){footer{bottom:1%;gap:5px 2vw}footer span{min-width:21%}footer i{width:7px;height:7px;margin-right:3px}}
 @media(max-height:530px){footer{bottom:1%}#hint{display:none}}
 #timer{font:bold clamp(16px,2vw,26px) monospace;color:#fff1ca;letter-spacing:1px}
 #timer.urgent{color:#ff7984}
@@ -100,6 +104,9 @@ footer small{display:block;letter-spacing:0;margin-top:2px}
 #scenery button[aria-pressed=true]{border-color:#ffac88}
 #scenery button::before{content:"";display:block;height:26px;min-width:65px;margin-bottom:4px;border-radius:6px;background:radial-gradient(circle at 16% 45%,var(--leaf) 0 12%,transparent 13%),radial-gradient(circle at 84% 52%,var(--leaf) 0 10%,transparent 11%),linear-gradient(var(--sky) 55%,var(--field) 56%)}
 #scenery button[data-landmark]::before{background:var(--leaf)}
+#scenery [data-landmark="Alpine Lake"]::before{content:"🏔️";font-size:18px;background:linear-gradient(#abe6ff 65%,#2985aa 65%)}
+#scenery [data-landmark="Windmill Fields"]::before{content:"🌷";font-size:18px;background:linear-gradient(#bdeaff 55%,#9ccb59 55%)}
+#scenery [data-landmark="Lotus Springs"]::before{content:"🪷";font-size:18px;background:linear-gradient(#94e5e4,#1c9288)}
 #scenery [data-landmark="Kitsune Rush"]::before{content:"🦊";font-size:18px;background:linear-gradient(110deg,#ffba4a 25%,#84efff 25% 75%,#ffba4a 75%)}
 #scenery [data-landmark="Neon Harbor"]::before{background:linear-gradient(100deg,#58efff,#fe59bf);clip-path:polygon(5% 100%,5% 51%,18% 51%,18% 26%,30% 26%,30% 59%,39% 59%,39% 15%,45% 15%,47% 0,49% 15%,55% 15%,55% 45%,65% 45%,65% 29%,80% 29%,80% 62%,94% 62%,94% 100%)}
 #scenery [data-landmark="Coral Cove"]::before{background:linear-gradient(#ff6551 24%,#fff6cd 24% 48%,#ff6551 48% 72%,#fff6cd 72%);clip-path:polygon(24% 100%,39% 80%,43% 34%,37% 34%,50% 0,63% 34%,57% 34%,61% 80%,76% 100%)}
@@ -110,9 +117,12 @@ footer small{display:block;letter-spacing:0;margin-top:2px}
 #scenery [data-landmark="Crystal Cave"]::before{clip-path:polygon(35% 100%,17% 40%,30% 30%,42% 60%,41% 30%,50% 0,59% 30%,58% 60%,70% 30%,83% 40%,65% 100%)}
 #preview{margin:10px auto 0;padding:5px 14px;font-size:12px}
 #choices.preview{background:none;align-content:end}
-#choices.preview>:not(#preview):not(#scenery){display:none}
+#choices.preview>:not(#preview):not(#arenaBrowse){display:none}
+#arenaBrowse{display:none}
+#choices.preview #arenaBrowse{display:flex;align-items:center;gap:8px;background:#0b1735e8;border:1px solid #ffffff45;border-radius:16px;padding:5px}
+#arenaBrowse button{padding:7px 12px;font-size:18px}
+#arenaName{min-width:150px;color:#ffe4ab}
 @media(max-width:600px){#scenery{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}#scenery button{padding:5px 2px;font-size:11px}#scenery button::before{min-width:0;height:19px}}
-@media(max-height:640px){#choices.preview #scenery{flex-wrap:nowrap;display:flex;overflow-x:auto;justify-content:flex-start}}
 @media(max-width:740px){header h1{display:none}nav{gap:4px}nav button{padding:9px 6px}}
 #choices #music{margin:8px auto 0;color:#6be5fc;padding:6px 12px}
 nav #music{max-width:25vw;padding:9px 4px;color:#6be5fc}
@@ -172,6 +182,11 @@ body.replaying :is(header,#hud,#hint,footer,#raceNotice){display:none}
 <div id="menuCoins"><small>P1</small><b class="coinBadge" data-wallet="0"></b><small>P2</small><b class="coinBadge" data-wallet="1"></b></div>
 <p>Choose background</p>
 <div id="scenery" role="group" aria-label="Background"></div>
+<div id="arenaBrowse">
+  <button id="arenaPrev" aria-label="Previous background">←</button>
+  <output id="arenaName" aria-live="polite"></output>
+  <button id="arenaNext" aria-label="Next background">→</button>
+</div>
 <button id="preview">Preview arena</button>
 <p>Choose difficulty</p>
 <div id="difficulty" role="group" aria-label="Difficulty">
