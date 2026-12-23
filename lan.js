@@ -13,8 +13,11 @@
   let previousPhase,defeated=false,clearedDifficulty,unlock=''
   const run=runs[0]
   let resetRun=false
-  $('nav').innerHTML='<span id="count"></span><button id="start">Host controls</button><button id="exit">Leave</button>'
-  const start=$('#start')
+  const countLabel=document.createElement('span'),leaveButton=document.createElement('button')
+  countLabel.id='count'
+  leaveButton.id='exit'
+  leaveButton.textContent='Leave'
+  $('nav').replaceChildren(countLabel,$('#adminButton'),leaveButton)
   let key,leaving=false
   window.roomKey=()=>key
   let credited=0,creditedVaults=0
@@ -45,7 +48,6 @@
     giftMessages.push(message)
     if(!giftTimer)showGift()
   }
-  start.onclick=()=>window.openOwnerPanel?.()
   $('#exit').onclick=()=>location.hash=''
   for(const p of players)p.g.visible=false
   const marker=mesh(scene,cone,'ffffff',0,3,0,.62,.65,.62)
@@ -94,7 +96,6 @@
     bots=s.bots
     const count=s.players.length
     $('#count').textContent=count+' / 10'
-    start.hidden=!window.openOwnerPanel
     if(s.phase==='waiting')showTimer(race.durations[difficulty])
     else showTimer(s.remaining,s.difficulty)
     const result=s.winner===null?(s.remaining===0?'Time’s up!':'Everyone is out!'):names[s.winner]+' cleared '+s.difficulty+'!'

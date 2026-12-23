@@ -173,7 +173,7 @@ const server=http.createServer((req,res)=>{
     if(path==='/admin'){
       if(!authorized(req)){
         res.statusCode=403
-        return send({error:'Use the host computer and your private Admin.cmd code.'})
+        return send({error:'Access denied. Check the admin code and game address.'})
       }
       const {command,value}=msg||{}
       const owner=room.get(key)

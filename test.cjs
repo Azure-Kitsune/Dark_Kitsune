@@ -7,6 +7,20 @@ require('node:child_process').execFileSync(process.execPath,[path.join(__dirname
 const ownerCode=fs.readFileSync(path.join(profile,'.dark-kitsune','owner.txt'),'utf8')
 const server=require('./server.cjs')
 const assert=require('node:assert/strict')
+const authorized=require('./admin-key.cjs')
+const lanRequest={
+  socket:{remoteAddress:'192.168.1.14',localAddress:'192.168.1.10',localPort:8080},
+  headers:{host:'192.168.1.10:8080',origin:'http://192.168.1.10:8080'}
+}
+assert.equal(authorized(lanRequest),false)
+lanRequest.headers['x-kitsune-owner']='0'.repeat(32)
+assert.equal(authorized(lanRequest),false)
+lanRequest.headers['x-kitsune-owner']=ownerCode
+assert.equal(authorized(lanRequest),true)
+lanRequest.headers.origin='http://other.invalid'
+assert.equal(authorized(lanRequest),false)
+lanRequest.headers.host='other.invalid'
+assert.equal(authorized(lanRequest),false)
 const race=require('./race.js')
 const fruits=require('./fruits.js')
 const contestant={racing:true},opponent={racing:true,name:'Admin'}

@@ -213,7 +213,7 @@ body.replaying :is(header,#hud,#hint,footer,#raceNotice){display:none}
 <div id="wardrobe" role="group" aria-label="Skins"></div>
 <div id="skinActions"><span id="shopMessage" role="status"></span><button id="buySkin" hidden></button><button id="skinBack">← Back</button><button id="playSkin">Start race →</button></div>
 </div>
-<header><h1>DARK<em>_KITSUNE</em></h1><time id="timer" role="timer">10:00</time><nav><button id="modes">Modes</button><button id="pause">Ⅱ Pause</button></nav></header>
+<header><h1>DARK<em>_KITSUNE</em></h1><time id="timer" role="timer">10:00</time><nav><button id="modes">Modes</button><button id="adminButton" aria-controls="ownerPanel" aria-expanded="false" aria-keyshortcuts="F8">Admin</button><button id="pause">Ⅱ Pause</button></nav></header>
 <section id="hud">
 <div class="card"><div class="row"><strong>P1 · Ember</strong><kbd>W A S D</kbd><span></span></div><div class="track"><div></div></div><div class="health" hidden></div></div>
 <div id="goal"><small>RACE TO</small><b>LEVEL 10</b></div>
@@ -243,7 +243,7 @@ body.replaying :is(header,#hud,#hint,footer,#raceNotice){display:none}
 <aside id="ownerPanel" hidden>
   <div><strong style="flex:1">Kitsune admin</strong><button id="ownerClose">Close</button></div>
   <form id="ownerLogin">
-    <p>Open Admin.cmd in your game folder for your private code.</p>
+    <p>Enter the private code from Admin.cmd on the host computer. Use only on a trusted network.</p>
     <div><input type="password" placeholder="Owner code" aria-label="Owner code" autocomplete="off" required><button>Unlock</button></div>
   </form>
   <section id="ownerActions" hidden>

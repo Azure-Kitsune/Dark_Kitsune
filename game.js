@@ -2503,8 +2503,9 @@ function frame(now){
 }
 frame(last)
 
-if(!picking&&['localhost','127.0.0.1','[::1]'].includes(location.hostname)){
+if(!picking){
   const panel=$('#ownerPanel'),login=$('#ownerLogin'),actions=$('#ownerActions')
+  const adminButton=$('#adminButton')
   const status=$('#ownerStatus'),input=login.querySelector('input'),target=$('#ownerTarget')
   const commandLine=$('#ownerCommand input')
   let code=''
@@ -2558,6 +2559,7 @@ if(!picking&&['localhost','127.0.0.1','[::1]'].includes(location.hostname)){
   }
   function close(){
     panel.hidden=true
+    adminButton.setAttribute('aria-expanded','false')
     input.value=''
     keys.clear()
   }
@@ -2566,11 +2568,13 @@ if(!picking&&['localhost','127.0.0.1','[::1]'].includes(location.hostname)){
     if(!panel.hidden)return close()
     keys.clear()
     panel.hidden=false
+    adminButton.setAttribute('aria-expanded','true')
     panel.scrollTop=0
     status.textContent=''
     if(code)commandLine.focus({preventScroll:true})
     else input.focus()
   }
+  adminButton.onclick=window.openOwnerPanel
   $('#ownerClose').onclick=close
   $('#ownerLock').onclick=lock
   addEventListener('keydown',e=>{
@@ -2591,6 +2595,11 @@ if(!picking&&['localhost','127.0.0.1','[::1]'].includes(location.hostname)){
   }
   login.onsubmit=async e=>{
     e.preventDefault()
+    if(!window.kitsuneRoom){
+      input.value=''
+      status.textContent='Open the game through Host.cmd to verify the code.'
+      return
+    }
     const secret=input.value.trim()
     input.value=''
     try{
